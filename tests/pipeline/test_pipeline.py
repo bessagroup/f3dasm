@@ -55,6 +55,25 @@ class TestStep:
 # ---- Pipeline tests ----
 
 
+class TestStepRefillValidation:
+    def test_refill_requires_parallel(self):
+        with pytest.raises(ValueError, match="'gen'.*parallel=True"):
+            Step(
+                block=lambda: None,
+                name="gen",
+                resources=SlurmResources(submission="refill"),
+            )
+
+    def test_parallel_refill_step_accepted(self):
+        step = Step(
+            block=lambda: None,
+            name="gen",
+            parallel=True,
+            resources=SlurmResources(submission="refill"),
+        )
+        assert step.resources.submission == "refill"
+
+
 class TestPipeline:
     def test_empty_pipeline(self):
         p = Pipeline(name="empty")

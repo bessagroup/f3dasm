@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 # Standard
+import hashlib
 import json
 import logging
 import math
@@ -423,7 +424,10 @@ def render_sbatch_script(
     the count of open experiments on disk at submission time.
     Wave-submitted steps (bounded ``max_jobs_per_task``) also pass
     ``--wave=${F3DASM_WAVE:-0}`` to the payload; the orchestrator
-    exports ``F3DASM_WAVE`` before each wave's ``sbatch``.
+    exports ``F3DASM_WAVE`` before each wave's ``sbatch``. Refill
+    steps (``submission="refill"``) pass ``--offset=${F3DASM_OFFSET}``
+    instead; the orchestrator exports ``F3DASM_OFFSET`` before each
+    top-up ``sbatch``.
 
     All paths embedded in the rendered script use POSIX-style
     (forward-slash) form; the script is meant to run on a POSIX
@@ -510,6 +514,8 @@ def render_sbatch_script(
         cmd_parts.append("  --job-number=$SLURM_ARRAY_TASK_ID")
     if _step_uses_waves(step):
         cmd_parts.append("  --wave=${F3DASM_WAVE:-0}")
+    if _step_uses_refill(step):
+        cmd_parts.append("  --offset=${F3DASM_OFFSET}")
 
     lines.append(" \\\n".join(cmd_parts))
     lines.append("")
@@ -644,8 +650,21 @@ def render_orchestrator_script(
     # actually submitted in waves, so pipelines that opt out
     # (max_jobs_per_task=None everywhere) render byte-identical
     # scripts to the pre-wave orchestrator.
-    if _pipeline_uses_waves(pipeline):
+    uses_refill = _pipeline_uses_refill(pipeline)
+    if _pipeline_uses_waves(pipeline) or uses_refill:
         counter_lines.append("WAVE_COUNT=${4:-0}")
+    # Refill poll state, only rendered when some step uses refill
+    # (see _render_refill_submit). Every resubmission that leaves a
+    # refill step passes at most four arguments, so these reset.
+    if uses_refill:
+        counter_lines.extend(
+            [
+                "REFILL_OFFSET=${5:-0}",
+                "REFILL_N=${6:-}",
+                "REFILL_DELAY=${7:-0}",
+                "REFILL_T0=${8:-}",
+            ]
+        )
 
     lines.extend(
         [
@@ -674,6 +693,7 @@ def render_orchestrator_script(
                 cluster=cluster,
                 script_paths=script_paths,
                 total_steps=total_steps,
+                refill_tag=_refill_tag(job_dir),
             )
 
         elif isinstance(element, Loop):
@@ -685,6 +705,7 @@ def render_orchestrator_script(
                 cluster=cluster,
                 script_paths=script_paths,
                 total_steps=total_steps,
+                refill_tag=_refill_tag(job_dir),
             )
 
         lines.append("")
@@ -733,7 +754,37 @@ def _step_uses_waves(step: Step) -> bool:
     one or more waves; ``max_jobs_per_task=None`` opts out and keeps
     the single strided array submission.
     """
-    return step.parallel and step.resources.max_jobs_per_task is not None
+    return (
+        step.parallel
+        and step.resources.max_jobs_per_task is not None
+        and step.resources.submission == "waves"
+    )
+
+
+def _step_uses_refill(step: Step) -> bool:
+    """Whether a step is submitted by refill polls (see ``CONTEXT.md``)."""
+    return step.parallel and step.resources.submission == "refill"
+
+
+def _pipeline_uses_refill(pipeline: Pipeline) -> bool:
+    """Whether any step of the pipeline is submitted by refill polls."""
+    for element in pipeline.steps:
+        if isinstance(element, Step) and _step_uses_refill(element):
+            return True
+        if isinstance(element, Loop):
+            if any(_step_uses_refill(s) for s in element.steps):
+                return True
+    return False
+
+
+def _refill_tag(job_dir: Path) -> str:
+    """Short run-unique tag for refill job names.
+
+    ``squeue --name`` counts every live task carrying the job name,
+    so the name must differ between two runs of the same pipeline.
+    The job directory is unique per run and stable across polls.
+    """
+    return hashlib.sha1(job_dir.as_posix().encode()).hexdigest()[:8]
 
 
 def _pipeline_uses_waves(pipeline: Pipeline) -> bool:
@@ -759,6 +810,8 @@ def _render_parallel_submit(
     indent: str,
     extra_sbatch_flags: str = "",
     wave_self_args: str = "",
+    next_dependency: str = "afterok",
+    refill_name: str = "",
 ) -> None:
     """Append bash that counts open experiments and sbatches a parallel step.
 
@@ -776,7 +829,29 @@ def _render_parallel_submit(
     step's dependency therefore attaches to the final wave's job id.
     ``wave_self_args`` holds the orchestrator counter arguments that
     re-enter this same step (``WAVE_COUNT + 1`` is appended to them).
+
+    For a refill step (``submission="refill"``) the work is delegated
+    to :func:`_render_refill_submit`, which uses ``wave_self_args``,
+    ``next_dependency`` and ``refill_name``. Control only reaches the
+    lines after the block once the step is done, with
+    ``job_id_var`` empty.
     """
+    if _step_uses_refill(step):
+        _render_refill_submit(
+            lines,
+            step=step,
+            cluster=cluster,
+            script_path=script_path,
+            label_for_log=label_for_log,
+            job_id_var=job_id_var,
+            indent=indent,
+            extra_sbatch_flags=extra_sbatch_flags,
+            self_args=wave_self_args,
+            next_dependency=next_dependency,
+            refill_name=refill_name,
+        )
+        return
+
     res = step.resources
     project_dir = step.project_dir
     runner = cluster.runner
@@ -848,6 +923,178 @@ def _render_parallel_submit(
     )
 
 
+# Refill tuning constants (ADR 0004). The backoff ceiling bounds the
+# number of idle polls while a straggler runs; the minimum top-up keeps
+# a step from fragmenting into many tiny arrays.
+_REFILL_BACKOFF_FACTOR = 8
+_REFILL_MIN_TOPUP_FRACTION = 0.05
+
+# ``sacct`` states that fail an ``afterok`` gate on a refill step.
+_REFILL_FAILED_STATES = "FAILED|TIMEOUT|OUT_OF_MEMORY|NODE_FAIL|CANCELLED"
+
+
+def _render_refill_submit(
+    lines: list[str],
+    *,
+    step: Step,
+    cluster: SlurmCluster,
+    script_path: str,
+    label_for_log: str,
+    job_id_var: str,
+    indent: str,
+    extra_sbatch_flags: str,
+    self_args: str,
+    next_dependency: str,
+    refill_name: str,
+) -> None:
+    """Append the bash for one refill poll of a parallel step.
+
+    Each orchestrator wake that reaches a refill step is one *poll*
+    (see ``CONTEXT.md`` and ``docs/adr/0004-refill-submission.md``):
+
+    1. On the first poll, freeze the open-job count ``REFILL_N`` with
+       ``count_open`` and record the start time ``REFILL_T0``.
+    2. Count the step's live tasks with ``squeue -r --name``. A
+       failed ``squeue`` call schedules another poll with unchanged
+       state; it never counts as zero live tasks.
+    3. Top up to ``min(max_array_size - 1, max_concurrent)`` live
+       tasks with one array that owns the next contiguous window of
+       the frozen snapshot, starting at ``REFILL_OFFSET`` (exported
+       as ``F3DASM_OFFSET``). Top-ups smaller than 5% of the target
+       wait, unless they cover every remaining task.
+    4. While windows remain or tasks are live, resubmit the
+       orchestrator with ``--begin=now+REFILL_DELAY`` and exit. The
+       delay resets to ``refill_interval`` after a top-up and doubles
+       up to ``8 * refill_interval`` while idle.
+    5. Otherwise the step is done. If ``next_dependency`` is
+       ``"afterok"``, ``sacct`` must list no failed task carrying
+       ``refill_name``; a failed task stops the pipeline (exit 1).
+       Control then falls through with ``job_id_var`` empty, so the
+       next element starts without a SLURM dependency.
+
+    Parameters
+    ----------
+    lines : list[str]
+        The orchestrator lines to append to.
+    step : Step
+        The refill step.
+    cluster : SlurmCluster
+        Cluster configuration (supplies the ``count_open`` runner).
+    script_path : str
+        Path of the step's worker script.
+    label_for_log : str
+        Label used in the orchestrator log lines.
+    job_id_var : str
+        Bash variable left empty when the step is done.
+    indent : str
+        Indentation of the appended lines.
+    extra_sbatch_flags : str
+        Extra flags for the top-up ``sbatch`` call.
+    self_args : str
+        Orchestrator counter arguments that re-enter this step.
+    next_dependency : str
+        ``Step.dependency`` of the element that follows the step.
+    refill_name : str
+        Run-unique SLURM job name shared by all top-ups of the step.
+    """
+    res = step.resources
+    j = res.max_jobs_per_task
+    target = min(res.max_array_size - 1, res.max_concurrent)
+    min_topup = max(1, math.ceil(_REFILL_MIN_TOPUP_FRACTION * target))
+    interval = res.refill_interval
+    delay_cap = _REFILL_BACKOFF_FACTOR * interval
+    count_cmd = (
+        f"{cluster.runner} -m {_COUNT_OPEN_MODULE} "
+        f'--job-dir="$JOB_DIR" --project-dir="{step.project_dir}"'
+    )
+    flags = extra_sbatch_flags
+    if "--export=ALL" not in flags:
+        flags = f"--export=ALL {flags}".rstrip()
+    i = indent
+    repoll = (
+        f'sbatch --begin=now+$REFILL_DELAY "$SELF" {self_args} 0'
+        " $REFILL_OFFSET $REFILL_N $REFILL_DELAY $REFILL_T0"
+    )
+
+    lines.extend(
+        [
+            f'{i}REFILL_NAME="{refill_name}"',
+            f'{i}if [ -z "$REFILL_N" ]; then',
+            f"{i}  REFILL_N=$({count_cmd})",
+            f"{i}  REFILL_T0=$(date +%Y-%m-%dT%H:%M:%S)",
+            f"{i}fi",
+            f'{i}[ "$REFILL_DELAY" -gt 0 ] || REFILL_DELAY={interval}',
+            f'{i}{job_id_var}=""',
+            f'{i}if [ "$REFILL_N" -gt 0 ]; then',
+            f'{i}  if ! LIVE_IDS=$(squeue -h -r -u "$USER"'
+            ' --name="$REFILL_NAME" -o %i); then',
+            f'{i}    echo "Refill {label_for_log}: squeue failed,'
+            ' polling again in ${REFILL_DELAY}s"',
+            f"{i}    {repoll}",
+            f"{i}    exit 0",
+            f"{i}  fi",
+            f"{i}  LIVE=$(printf '%s\\n' \"$LIVE_IDS\" | grep -c .)",
+            f"{i}  REM=$(( (REFILL_N - REFILL_OFFSET + {j} - 1) / {j} ))",
+            f"{i}  GAP=$(( {target} - LIVE ))",
+            f"{i}  N_TASKS=$(( GAP < REM ? GAP : REM ))",
+            f"{i}  MIN_TOPUP=$(( REM < {min_topup} ? REM : {min_topup} ))",
+            f"{i}  TOPPED_UP=0",
+            f'{i}  if [ "$N_TASKS" -gt 0 ] &&'
+            ' [ "$N_TASKS" -ge "$MIN_TOPUP" ]; then',
+            f"{i}    export F3DASM_OFFSET=$REFILL_OFFSET",
+            f'{i}    if sbatch {flags} --job-name="$REFILL_NAME"'
+            f" --array=0-$((N_TASKS - 1))%{res.max_concurrent}"
+            f' "{script_path}"; then',
+            f'{i}      echo "Refill {label_for_log}: topped up $N_TASKS'
+            ' tasks at offset $REFILL_OFFSET (live was $LIVE)"',
+            f"{i}      REFILL_OFFSET=$(( REFILL_OFFSET + N_TASKS * {j} ))",
+            f"{i}      LIVE=$(( LIVE + N_TASKS ))",
+            f"{i}      TOPPED_UP=1",
+            f"{i}    else",
+            f'{i}      echo "Refill {label_for_log}: top-up sbatch failed"',
+            f"{i}    fi",
+            f"{i}  fi",
+            f'{i}  if [ "$TOPPED_UP" -eq 1 ]; then',
+            f"{i}    REFILL_DELAY={interval}",
+            f"{i}  else",
+            f"{i}    REFILL_DELAY=$(( REFILL_DELAY * 2 > {delay_cap} ?"
+            f" {delay_cap} : REFILL_DELAY * 2 ))",
+            f"{i}  fi",
+            f'{i}  if [ "$REFILL_OFFSET" -lt "$REFILL_N" ] ||'
+            ' [ "$LIVE" -gt 0 ]; then',
+            f"{i}    {repoll}",
+            f"{i}    exit 0",
+            f"{i}  fi",
+        ]
+    )
+    if next_dependency == "afterok":
+        lines.extend(
+            [
+                f'{i}  if ! STATES=$(sacct -n -X -P -u "$USER"'
+                ' --name="$REFILL_NAME" -S "$REFILL_T0" -o State); then',
+                f'{i}    echo "Refill {label_for_log}: sacct failed,'
+                ' polling again in ${REFILL_DELAY}s"',
+                f"{i}    {repoll}",
+                f"{i}    exit 0",
+                f"{i}  fi",
+                f"{i}  if printf '%s\\n' \"$STATES\" |"
+                f" grep -qE '^({_REFILL_FAILED_STATES})'; then",
+                f'{i}    echo "Refill {label_for_log}: a task failed and'
+                ' the next step depends afterok; stopping the pipeline"',
+                f"{i}    exit 1",
+                f"{i}  fi",
+            ]
+        )
+    lines.extend(
+        [
+            f'{i}  echo "Refill {label_for_log}: done"',
+            f"{i}else",
+            f'{i}  echo "Skipping {label_for_log}: no open experiments"',
+            f"{i}fi",
+        ]
+    )
+
+
 def _render_step_block(
     lines: list[str],
     step: Step,
@@ -856,10 +1103,12 @@ def _render_step_block(
     cluster: SlurmCluster,
     script_paths: dict[str, str],
     total_steps: int,
+    refill_tag: str = "",
 ) -> None:
     """Append bash lines for a Step element in the orchestrator."""
     label = step.name
     script_path = script_paths[label]
+    next_dep = _get_next_dependency(pipeline, step_index, total_steps)
 
     lines.append(f"    # Step: {step.name}")
 
@@ -873,6 +1122,8 @@ def _render_step_block(
             job_id_var="JOB_ID",
             indent="    ",
             wave_self_args="$STEP_COUNT $LOOP_COUNT 0",
+            next_dependency=next_dep or "afterok",
+            refill_name=f"f3r_{refill_tag}_{label}_l$LOOP_COUNT",
         )
     else:
         lines.extend(
@@ -884,7 +1135,6 @@ def _render_step_block(
         )
 
     next_step = step_index + 1
-    next_dep = _get_next_dependency(pipeline, step_index, total_steps)
 
     # After the last element there is no next step, but the
     # orchestrator still resubmits itself once more (afterok):
@@ -918,6 +1168,7 @@ def _render_loop_block(
     cluster: SlurmCluster,
     script_paths: dict[str, str],
     total_steps: int,
+    refill_tag: str = "",
 ) -> None:
     """Append bash lines for a Loop element in the orchestrator.
 
@@ -968,6 +1219,12 @@ def _render_loop_block(
         inner_path = script_paths[inner_label]
         log_label = f"{inner_step.name} (iter $LOOP_COUNT)"
         cond = "if" if j == 0 else "elif"
+        if j < n_inner - 1:
+            next_dep = loop.steps[j + 1].dependency
+            self_args = f"$STEP_COUNT $LOOP_COUNT {j + 1}"
+        else:
+            next_dep = loop.steps[0].dependency
+            self_args = "$STEP_COUNT $((LOOP_COUNT + 1)) 0"
 
         lines.append(f'      {cond} [ "$INNER_COUNT" -eq {j} ]; then')
         lines.append(f"        # Inner step: {inner_step.name}")
@@ -987,6 +1244,8 @@ def _render_loop_block(
                 indent="        ",
                 extra_sbatch_flags="--export=ALL",
                 wave_self_args=f"$STEP_COUNT $LOOP_COUNT {j}",
+                next_dependency=next_dep,
+                refill_name=f"f3r_{refill_tag}_{inner_label}_l$LOOP_COUNT",
             )
         else:
             lines.extend(
@@ -1000,13 +1259,6 @@ def _render_loop_block(
         # --- Resubmit SELF for the next inner step, or (after the last
         # inner step) for the next iteration. The target step's
         # ``dependency`` field decides how it depends on this one.
-        if j < n_inner - 1:
-            next_dep = loop.steps[j + 1].dependency
-            self_args = f"$STEP_COUNT $LOOP_COUNT {j + 1}"
-        else:
-            next_dep = loop.steps[0].dependency
-            self_args = "$STEP_COUNT $((LOOP_COUNT + 1)) 0"
-
         # A skipped parallel step leaves JOB_ID empty -> resubmit
         # without a SLURM dependency.
         lines.extend(

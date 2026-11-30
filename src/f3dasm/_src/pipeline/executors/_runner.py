@@ -64,6 +64,12 @@ class ExecutionContext:
         For a SLURM array task, the maximum number of open jobs this
         invocation evaluates sequentially. ``None`` places no bound (the
         whole strided slice of the open jobs belongs to this task).
+    offset : int | None
+        For a task of a refill top-up array, the number of open jobs
+        that earlier top-ups of the step already own. Task ``k`` then
+        owns the contiguous block
+        ``open_jobs[offset + k*j : offset + (k+1)*j]`` and ``wave`` is
+        ignored. ``None`` for wave-submitted and opted-out tasks.
     """
 
     mode: str
@@ -71,6 +77,7 @@ class ExecutionContext:
     max_array_size: int | None = None
     wave: int = 0
     max_jobs_per_task: int | None = None
+    offset: int | None = None
 
     def execute(
         self,
@@ -108,6 +115,9 @@ class ExecutionContext:
         Skips this wave's offset into the open jobs, strides by the
         array width, and caps at ``max_jobs_per_task`` jobs
         (``None``: no offset, no cap — the whole strided slice).
+        For a refill top-up task (``offset`` set), returns the
+        contiguous block of ``max_jobs_per_task`` jobs that starts
+        at ``offset + job_number * max_jobs_per_task``.
 
         Parameters
         ----------
@@ -121,6 +131,9 @@ class ExecutionContext:
             The job indices this task evaluates sequentially.
         """
         j = self.max_jobs_per_task
+        if self.offset is not None:
+            start = self.offset + self.job_number * j
+            return open_jobs[start : start + j]
         offset = 0 if j is None else self.wave * self.max_array_size * j
         assigned = open_jobs[offset:][self.job_number :: self.max_array_size]
         if j is not None:

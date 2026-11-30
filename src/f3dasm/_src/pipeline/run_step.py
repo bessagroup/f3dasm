@@ -8,7 +8,8 @@ Usage::
         --project-dir=. \\
         --iteration=0 \\
         [--job-number=42] \\
-        [--wave=0]
+        [--wave=0] \\
+        [--offset=0]
 
 This module is the *only* Python script that SLURM jobs execute.
 The ``SlurmExecutor`` serialises the full :class:`Pipeline` to
@@ -135,6 +136,12 @@ def main(argv: list[str] | None = None) -> None:
         default=0,
         help="Wave index for parallel steps submitted in waves.",
     )
+    parser.add_argument(
+        "--offset",
+        type=int,
+        default=None,
+        help="Open-job offset of a refill top-up array.",
+    )
 
     args = parser.parse_args(argv)
 
@@ -177,6 +184,7 @@ def main(argv: list[str] | None = None) -> None:
         run_dir=run_dir,
         job_number=args.job_number,
         wave=args.wave,
+        offset=args.offset,
     )
 
 
@@ -212,6 +220,7 @@ def _execute_step(
     run_dir: Path,
     job_number: int | None,
     wave: int = 0,
+    offset: int | None = None,
 ) -> None:
     """Execute a single step's block on a cluster node.
 
@@ -224,7 +233,9 @@ def _execute_step(
       ``open[wave*W*j:][job_number::W][:j]`` of the open jobs, where
       ``W = max_array_size`` and ``j = max_jobs_per_task`` (``j=None``:
       no wave offset and no cap — the whole strided slice
-      ``open[job_number::W]``).
+      ``open[job_number::W]``). For a refill top-up task (``offset``
+      set), the slice is the contiguous block
+      ``open[offset + job_number*j :][:j]``.
     - **Every other step** (non-parallel DataGenerator, Block, callable):
       runs in ``"cluster"`` mode with file-lock coordination for multi-node
       execution.
@@ -241,6 +252,8 @@ def _execute_step(
     wave : int
         Wave index for parallel steps submitted in waves; ``0``
         otherwise.
+    offset : int | None
+        Open-job offset for a refill top-up task; ``None`` otherwise.
     """
     if step.parallel and job_number is not None:
         ctx = ExecutionContext(
@@ -249,6 +262,7 @@ def _execute_step(
             max_array_size=step.resources.max_array_size,
             wave=wave,
             max_jobs_per_task=step.resources.max_jobs_per_task,
+            offset=offset,
         )
     else:
         ctx = ExecutionContext(mode="cluster")

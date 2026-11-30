@@ -53,6 +53,30 @@ class TestSlurmResources:
             SlurmResources(max_jobs_per_task=value)
 
 
+class TestRefillFields:
+    def test_defaults(self):
+        r = SlurmResources()
+        assert r.submission == "waves"
+        assert r.refill_interval == 120
+
+    def test_refill_accepted(self):
+        r = SlurmResources(submission="refill", refill_interval=30)
+        assert r.submission == "refill"
+
+    def test_unknown_submission_rejected(self):
+        with pytest.raises(ValueError, match="submission"):
+            SlurmResources(submission="rolling")
+
+    @pytest.mark.parametrize("value", [0, -5])
+    def test_nonpositive_interval_rejected(self, value):
+        with pytest.raises(ValueError, match="refill_interval"):
+            SlurmResources(submission="refill", refill_interval=value)
+
+    def test_refill_requires_bounded_jobs_per_task(self):
+        with pytest.raises(ValueError, match="max_jobs_per_task"):
+            SlurmResources(submission="refill", max_jobs_per_task=None)
+
+
 class TestSlurmCluster:
     def test_default_values(self):
         c = SlurmCluster()

@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted. ADR 0004 adds refill submission as a coexisting alternative.
 
 ## Context
 

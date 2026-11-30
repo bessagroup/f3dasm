@@ -196,6 +196,62 @@ class TestRunStepWaves:
         assert len(seen) == len(set(seen))
 
 
+class TestRunStepRefill:
+    def test_refill_task_processes_contiguous_block(self, tmp_path):
+        @datagenerator(output_names="y")
+        def const(x):
+            return 1.0
+
+        _stored_open_data(tmp_path, n_samples=6)
+        step = Step(block=const, name="gen", parallel=True)
+
+        # Top-up at offset 2 with two jobs per task: task 1 owns
+        # open[2 + 1*2 : 2 + 2*2] = indices 4 and 5.
+        run_step(
+            step=step,
+            run_dir=tmp_path,
+            ctx=ExecutionContext(
+                mode="cluster_array",
+                job_number=1,
+                max_array_size=900,
+                max_jobs_per_task=2,
+                offset=2,
+            ),
+        )
+
+        sample_dir = tmp_path / "experiment_sample"
+        written = sorted(p.stem for p in sample_dir.glob("*.json"))
+        assert written == ["4", "5"]
+
+    @pytest.mark.parametrize(
+        "n_open,j,sizes",
+        [
+            (10, 1, [4, 3, 2, 1]),
+            (10, 3, [2, 1, 1]),
+            (5, 2, [1, 1, 1]),
+        ],
+    )
+    def test_topups_partition_open_jobs(self, n_open, j, sizes):
+        """Top-ups of any sizes cover the open jobs exactly once."""
+        open_jobs = list(range(n_open))
+        seen, offset = [], 0
+        for size in sizes:
+            for task in range(size):
+                ctx = ExecutionContext(
+                    mode="cluster_array",
+                    job_number=task,
+                    max_array_size=900,
+                    max_jobs_per_task=j,
+                    offset=offset,
+                )
+                assigned = ctx.assigned_jobs(open_jobs)
+                assert len(assigned) <= j
+                seen.extend(assigned)
+            offset += size * j
+        assert sorted(seen) == open_jobs
+        assert len(seen) == len(set(seen))
+
+
 class TestParallelModePersistRegression:
     """parallel_mode='parallel' must persist its results (was a latent gap)."""
 

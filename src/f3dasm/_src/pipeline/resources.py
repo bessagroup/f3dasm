@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 # Third-party
 from omegaconf import DictConfig, OmegaConf
@@ -76,6 +77,22 @@ class SlurmResources:
         default, so no runtime "both set" check is attempted. Keep
         ``cpus_per_task * mem_per_cpu`` under the partition's
         ``MaxMemPerCPU`` cap — that remains the caller's concern.
+    submission : {"waves", "refill"}
+        How a parallel step with more open jobs than fit in one
+        array is submitted. ``"waves"`` (the default) submits
+        sequential waves, each gated ``afterany`` on the whole
+        previous wave. ``"refill"`` runs the step as a chain of
+        short orchestrator polls that keep the queue topped up to
+        ``min(max_array_size - 1, max_concurrent)`` live tasks, so
+        one slow or hung task holds only its own slot (see
+        ``docs/adr/0004-refill-submission.md``). ``"refill"``
+        requires a bounded ``max_jobs_per_task`` and a parallel
+        step.
+    refill_interval : int
+        Seconds between two refill polls after a top-up. While a
+        poll finds nothing to submit, the interval doubles up to
+        ``8 * refill_interval``. Only used when
+        ``submission="refill"``.
     """
 
     time: str = "01:00:00"
@@ -88,12 +105,30 @@ class SlurmResources:
     extra_sbatch: dict[str, str] = field(default_factory=dict)
     ntasks: int = 1
     mem_per_cpu: str | None = None
+    submission: Literal["waves", "refill"] = "waves"
+    refill_interval: int = 120
 
     def __post_init__(self) -> None:
         if self.max_jobs_per_task is not None and self.max_jobs_per_task < 1:
             raise ValueError(
                 "max_jobs_per_task must be a positive integer or None "
                 f"(got {self.max_jobs_per_task!r})."
+            )
+        if self.submission not in ("waves", "refill"):
+            raise ValueError(
+                "submission must be 'waves' or 'refill' "
+                f"(got {self.submission!r})."
+            )
+        if self.refill_interval < 1:
+            raise ValueError(
+                "refill_interval must be a positive number of seconds "
+                f"(got {self.refill_interval!r})."
+            )
+        if self.submission == "refill" and self.max_jobs_per_task is None:
+            raise ValueError(
+                "submission='refill' requires a bounded "
+                "max_jobs_per_task; max_jobs_per_task=None conflicts "
+                "with it."
             )
 
 
