@@ -62,7 +62,10 @@ class Step:
         multiple sequential waves of array jobs, so each array
         task evaluates at most ``max_jobs_per_task`` experiments
         (``max_jobs_per_task=None``: a single array job whose
-        tasks evaluate unbounded strided slices).
+        tasks evaluate unbounded strided slices). With
+        ``resources.submission="refill"``, the step is instead
+        kept topped up by short orchestrator polls (see
+        :class:`SlurmResources`).
     resources : SlurmResources
         SLURM resource requirements for this step.
     dependency : Literal["afterok", "afterany"]
@@ -86,18 +89,24 @@ class Step:
     kwargs: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        """Validate the dependency type.
+        """Validate the dependency type and the submission mode.
 
         Raises
         ------
         ValueError
             If ``dependency`` is not one of the valid SLURM
-            dependency types.
+            dependency types, or if ``resources.submission`` is
+            ``"refill"`` on a step that is not parallel.
         """
         if self.dependency not in VALID_DEPENDENCIES:
             raise ValueError(
                 f"Invalid dependency {self.dependency!r}. "
                 f"Must be one of {VALID_DEPENDENCIES}."
+            )
+        if self.resources.submission == "refill" and not self.parallel:
+            raise ValueError(
+                f"Step {self.name!r}: resources.submission='refill' "
+                "requires parallel=True."
             )
 
 

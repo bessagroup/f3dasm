@@ -248,6 +248,112 @@ class TestWaveRendering:
         assert 'sbatch "$SELF" $STEP_COUNT $((LOOP_COUNT + 1)) 0' in text
 
 
+class TestRefillRendering:
+    def _refill_step(self, **res_kwargs):
+        res = SlurmResources(
+            max_array_size=100,
+            max_concurrent=32,
+            max_jobs_per_task=2,
+            submission="refill",
+            refill_interval=90,
+            **res_kwargs,
+        )
+        return Step(
+            block=lambda: None, name="run", resources=res, parallel=True
+        )
+
+    def _orchestrator(self, cluster, pipeline):
+        return render_orchestrator_script(
+            pipeline=pipeline,
+            cluster=cluster,
+            orchestrator_resources=SlurmResources(),
+            script_paths={"run": "/scripts/run.sh", "post": "/p.sh"},
+            log_dir_path="/logs",
+            job_dir=Path("/scratch/job1"),
+        )
+
+    def test_worker_script_passes_offset_not_wave(self, cluster):
+        script = render_sbatch_script(
+            step=self._refill_step(),
+            cluster=cluster,
+            pipeline_name="pipe",
+            label="run",
+            job_dir=Path("/scratch/job1"),
+            iteration=0,
+        )
+        assert "--offset=${F3DASM_OFFSET}" in script
+        assert "--wave" not in script
+
+    def test_poll_branch(self, cluster):
+        text = self._orchestrator(
+            cluster, Pipeline(name="pipe", steps=[self._refill_step()])
+        )
+        # Target = min(max_array_size - 1, max_concurrent) = 32.
+        assert "GAP=$(( 32 - LIVE ))" in text
+        assert "MIN_TOPUP=$(( REM < 2 ? REM : 2 ))" in text
+        assert "REM=$(( (REFILL_N - REFILL_OFFSET + 2 - 1) / 2 ))" in text
+        assert "export F3DASM_OFFSET=$REFILL_OFFSET" in text
+        assert 'squeue -h -r -u "$USER" --name="$REFILL_NAME"' in text
+        assert "REFILL_DELAY * 2 > 720 ? 720" in text
+        assert (
+            'sbatch --begin=now+$REFILL_DELAY "$SELF" $STEP_COUNT'
+            " $LOOP_COUNT 0 0 $REFILL_OFFSET" in text
+        )
+        # The step is the last element: the final advance is afterok,
+        # so the sacct gate is rendered.
+        assert "sacct -n -X -P" in text
+
+    def test_afterany_successor_has_no_sacct_gate(self, cluster):
+        pipeline = Pipeline(
+            name="pipe",
+            steps=[
+                self._refill_step(),
+                Step(block=lambda: None, name="post", dependency="afterany"),
+            ],
+        )
+        assert "sacct" not in self._orchestrator(cluster, pipeline)
+
+    def test_job_name_is_unique_per_run(self, cluster):
+        pipeline = Pipeline(name="pipe", steps=[self._refill_step()])
+        a = render_orchestrator_script(
+            pipeline=pipeline,
+            cluster=cluster,
+            orchestrator_resources=SlurmResources(),
+            script_paths={"run": "/scripts/run.sh"},
+            log_dir_path="/logs",
+            job_dir=Path("/scratch/job1"),
+        )
+        b = render_orchestrator_script(
+            pipeline=pipeline,
+            cluster=cluster,
+            orchestrator_resources=SlurmResources(),
+            script_paths={"run": "/scripts/run.sh"},
+            log_dir_path="/logs",
+            job_dir=Path("/scratch/job2"),
+        )
+        name_a = next(ln for ln in a.splitlines() if "REFILL_NAME=" in ln)
+        name_b = next(ln for ln in b.splitlines() if "REFILL_NAME=" in ln)
+        assert name_a != name_b
+
+    def test_refill_counters_only_when_used(self, cluster):
+        wave_step = Step(
+            block=lambda: None,
+            name="run",
+            parallel=True,
+            resources=SlurmResources(max_array_size=100),
+        )
+        text = self._orchestrator(
+            cluster, Pipeline(name="pipe", steps=[wave_step])
+        )
+        assert "REFILL" not in text
+        assert "F3DASM_OFFSET" not in text
+        refill = self._orchestrator(
+            cluster, Pipeline(name="pipe", steps=[self._refill_step()])
+        )
+        assert "REFILL_OFFSET=${5:-0}" in refill
+        assert "REFILL_T0=${8:-}" in refill
+
+
 class TestGetNextDependency:
     def test_no_next_element(self):
         p = Pipeline(steps=[Step(block=lambda: None, name="a")])

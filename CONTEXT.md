@@ -59,3 +59,11 @@ _Avoid_: config, options, environment (alone).
 **Wave**:
 One SLURM array submission covering a contiguous window of a parallel step's open jobs. A parallel step executes as one or more waves, each gated on the previous wave terminating.
 _Avoid_: batch, chunk, round.
+
+**Refill**:
+The submission mode in which short orchestrator **polls** keep a parallel step's queue topped up to a fixed number of live tasks. Each top-up array owns the next window of the step's frozen open jobs, so a slow task holds only its own slot (see ADR 0004).
+_Avoid_: rolling waves, streaming, backfill.
+
+**Poll**:
+One wake of the orchestrator for a refill step: it counts live tasks, submits at most one top-up array, and resubmits itself with a start delay.
+_Avoid_: tick, heartbeat.
