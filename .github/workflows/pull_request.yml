@@ -77,10 +77,7 @@ jobs:
 
       - name: Run the notebooks
         run: |
-          find docs/notebooks -name '*.ipynb' \
-            ! -name cluster.ipynb ! -name usehydra.ipynb -print0 |
-            xargs -0 -n 1 jupyter nbconvert --to notebook --execute \
-              --ExecutePreprocessor.timeout=600 --output-dir executed-notebooks
+          python -m docs.figures.notebooks --output-dir executed-notebooks
 
       - name: Save the executed notebooks
         if: always()

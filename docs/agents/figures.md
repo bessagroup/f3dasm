@@ -75,7 +75,9 @@ Every figure has alt text and a caption. The alt text says what the figure shows
 
 The suffixes `#only-light` and `#only-dark` tell Material for MkDocs to show only the version of the current theme. `docs/_static/custom_css.css` keeps the figure inside the text column.
 
-In a notebook, put the figure in a new Markdown cell directly under the code cell that it shows. Commit the notebooks with their outputs, because the site does not run them.
+In a notebook, put the figure in a new Markdown cell directly under the code cell that it shows.
+
+Commit the notebooks with their outputs, because the site does not run them. Run them with `python -m docs.figures.notebooks`, which runs every notebook except `cluster.ipynb` and `usehydra.ipynb`, and removes the stderr outputs. The stderr outputs are warnings with local paths in them. The CI job runs the same command.
 
 ## Add or remove a figure
 
