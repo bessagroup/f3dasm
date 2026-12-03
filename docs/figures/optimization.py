@@ -18,6 +18,7 @@ from .style import (
     figure,
     finish,
     plot,
+    stable,
 )
 
 
@@ -295,7 +296,7 @@ def tpe_vs_lbfgsb(t: Theme):
         "RandomSearchUpdateStep": "5 initial + 20 random",
     }
     for key, y in runs.items():
-        best = best_so_far(y)
+        best = best_so_far(stable(y, floor=1e-7))
         ax.step(
             np.arange(1, len(best) + 1),
             best,

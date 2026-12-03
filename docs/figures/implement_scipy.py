@@ -7,7 +7,7 @@ from functools import cache
 import numpy as np
 from matplotlib.patches import Arc
 
-from .style import FS_SMALL, Canvas, Theme, figure, finish, plot
+from .style import FS_SMALL, Canvas, Theme, figure, finish, plot, stable
 
 
 @figure("one-shot-block")
@@ -117,7 +117,7 @@ def _history() -> np.ndarray:
         options={"maxiter": 50},
         callback=callback,
     )
-    return np.array(history)
+    return stable(history)
 
 
 @figure("cg-history")

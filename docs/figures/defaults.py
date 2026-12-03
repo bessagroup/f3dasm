@@ -11,7 +11,7 @@ from functools import cache
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .style import FS_SMALL, Theme, best_so_far, figure, finish
+from .style import FS_SMALL, Theme, best_so_far, figure, finish, stable
 
 # The 18 functions of the table in defaults.md, in table order.
 GALLERY = (
@@ -254,7 +254,7 @@ def optimizer_convergence(t: Theme):
         "neldermead": '"neldermead"',
     }
     for key, y in runs.items():
-        best = best_so_far(y)
+        best = best_so_far(stable(y, floor=1e-7))
         ax.step(
             np.arange(1, len(best) + 1),
             best,

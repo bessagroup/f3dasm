@@ -22,6 +22,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.patches import (  # noqa: E402
@@ -220,6 +221,23 @@ def finish(fig: Figure) -> Figure:
     """Apply the standard layout to a plot."""
     fig.tight_layout(pad=0.4)
     return fig
+
+
+def stable(
+    values: Iterable[float], digits: int = 4, floor: float | None = None
+) -> np.ndarray:
+    """Round the results of a run so that the SVG is the same on every CPU.
+
+    scipy optimizers with a numerical gradient give results that differ in
+    the last bits between CPUs, because OpenBLAS picks its kernels by CPU.
+    These bits can change the coordinates in the SVG and fail the check.
+    Round to ``digits`` significant digits, and on a log scale raise the
+    values that are below the visible range to ``floor``.
+    """
+    out = np.array([float(f"{float(v):.{digits}g}") for v in values])
+    if floor is not None:
+        out = np.maximum(out, floor)
+    return out
 
 
 def best_so_far(values: Iterable[float]) -> list[float]:

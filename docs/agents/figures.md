@@ -26,6 +26,7 @@ The CI job `docs-figures` runs `python -m docs.figures --check`. The job fails i
 
 - `style.py` stores text as paths, sets `svg.hashsalt` and removes the date and the creator from the SVG metadata. Do not change these settings.
 - A plot that runs f3dasm code uses fixed seeds. If the page code has no seed, the figure module gives one and the caption says "one run".
+- A plot of a scipy run passes the values through `stable()` from `style.py` before it plots them. Fixed seeds are not sufficient for these runs: a scipy optimizer with a numerical gradient gives results that differ in the last bits on a different CPU, because OpenBLAS selects its kernels by CPU. `stable()` rounds to 4 significant digits. On a log scale, give it a `floor` below the visible range.
 - The exact package versions are in `docs/figures/constraints.txt`. Matplotlib, numpy, scipy and optuna change the output between versions. If you change a version there, run `python -m docs.figures` again and commit the new SVGs in the same commit.
 
 ## Kinds of figures
