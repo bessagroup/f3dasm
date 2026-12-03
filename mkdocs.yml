@@ -48,6 +48,7 @@ strict: true  # Don't allow warnings during the build process
 exclude_docs: |
     figures/**/*.py
     figures/**/__pycache__/
+    figures/constraints.txt
 
 extra_javascript: 
     # The below two make MathJax work, see https://squidfunk.github.io/mkdocs-material/reference/mathjax/

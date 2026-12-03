@@ -25,7 +25,11 @@ This work generalizes the original closed-source framework proposed by Bessa and
 - **Machine learning**, in which a surrogate model is trained to fit experimental findings.
 - **Optimization**, where we try to iteratively improve the design.
 
-![Data-driven process](./img/data-driven-process.png)
+<figure markdown="span">
+  ![A cycle of four panels: design of experiments, data generation, machine learning and optimization. Each stage feeds the next, and optimization feeds new designs back into the design of experiments.](figures/svg/data-driven-process-light.svg#only-light)
+  ![A cycle of four panels: design of experiments, data generation, machine learning and optimization. Each stage feeds the next, and optimization feeds new designs back into the design of experiments.](figures/svg/data-driven-process-dark.svg#only-dark)
+  <figcaption>The data-driven process: f3dasm gives one interface to each stage of the cycle.</figcaption>
+</figure>
 
 ---
 

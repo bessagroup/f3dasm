@@ -9,7 +9,12 @@ import importlib
 
 # One module per documentation page. A module registers its figures with
 # ``style.figure`` when it is imported.
-PAGE_MODULES: tuple[str, ...] = ()
+PAGE_MODULES: tuple[str, ...] = (
+    "index",
+    "blocks",
+    "carstoppingdistance",
+    "cluster",
+)
 
 
 def load_all() -> None:
