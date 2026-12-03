@@ -1,0 +1,18 @@
+"""Figures of the f3dasm documentation site.
+
+Run ``python -m docs.figures`` from the repository root to write every figure
+as a light and a dark SVG to ``docs/figures/svg/``. The rules for adding a
+figure are in ``docs/agents/figures.md``.
+"""
+
+import importlib
+
+# One module per documentation page. A module registers its figures with
+# ``style.figure`` when it is imported.
+PAGE_MODULES: tuple[str, ...] = ()
+
+
+def load_all() -> None:
+    """Import every page module, so that all figures are registered."""
+    for name in PAGE_MODULES:
+        importlib.import_module(f"{__name__}.{name}")
