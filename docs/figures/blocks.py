@@ -59,3 +59,94 @@ def blocks_loop(t: Theme):
     c.arrow(5.35, y, 6.35, y)
     _data(c, 6.45, y - 0.225)
     return c.done()
+
+
+@figure("arm-then-call")
+def arm_then_call(t: Theme):
+    c = Canvas(t, 7.2, 2.3)
+    y = 1.0
+    # arm: once, before any call.
+    c.data_icon(0.3, y + 0.55, 0.55, 0.45)
+    c.line(
+        [(0.85, y + 0.775), (1.5, y + 0.775), (1.5, y + 0.45)], kind="control"
+    )
+    c.text(1.05, y + 1.0, "arm(data)", mono=True, size=FS_SMALL, ha="left")
+    c.text(
+        1.6,
+        y + 0.62,
+        "once: one-time setup,\ne.g. fit a model",
+        size=FS_SMALL - 1,
+        muted=True,
+        ha="left",
+        va="center",
+    )
+    c.block(1.0, y - 0.3, 1.5, 0.6, "Block", accent=True)
+    # call: data in, new data out.
+    _data(c, 3.3, y - 0.225)
+    c.arrow(2.5, y, 3.25, y)
+    c.text(2.88, y + 0.15, "returns", size=FS_SMALL - 1, muted=True)
+    c.text(
+        1.75,
+        y - 0.5,
+        "call(data, **kwargs)",
+        mono=True,
+        size=FS_SMALL,
+        accent=True,
+    )
+    c.line([(0.3, y), (1.0, y)])
+    c.text(0.3, y + 0.15, "data", mono=True, size=FS_SMALL - 1, ha="left")
+    c.text(5.3, y + 0.45, "arm(data) runs once.", size=FS_SMALL, ha="left")
+    c.text(
+        5.3, y + 0.15, "call(data) runs each time", size=FS_SMALL, ha="left"
+    )
+    c.text(5.3, y - 0.07, "and returns new data.", size=FS_SMALL, ha="left")
+    return c.done()
+
+
+@figure("kwargs-forwarding")
+def kwargs_forwarding(t: Theme):
+    c = Canvas(t, 7.2, 2.4)
+    y = 1.2
+    c.text(
+        0.2,
+        2.15,
+        "(sampler >> data_generator).call(data, n_samples=10)",
+        mono=True,
+        size=FS_SMALL,
+        ha="left",
+    )
+    _data(c, 0.3, y - 0.225)
+    c.arrow(0.85, y, 1.3, y)
+    c.rounded(1.3, y - 0.55, 4.2, 1.1, fill=None, accent=True)
+    c.block(1.5, y - 0.3, 1.5, 0.6, "sampler", mono=True)
+    c.arrow(3.0, y, 3.6, y)
+    c.block(3.6, y - 0.3, 1.7, 0.6, "data_generator", mono=True, size=FS_SMALL)
+    # The same kwargs go to both blocks.
+    for x, ok in ((2.25, True), (4.45, False)):
+        c.line([(x, 1.95), (x, y + 0.3)], kind="control", accent=not ok)
+        c.text(
+            x + 0.1,
+            1.72,
+            "n_samples=10",
+            mono=True,
+            size=FS_SMALL - 1.5,
+            ha="left",
+            accent=not ok,
+        )
+    c.text(2.25, y - 0.75, "uses n_samples", size=FS_SMALL - 1, muted=True)
+    c.text(
+        4.45,
+        y - 0.75,
+        "TypeError: unexpected\nargument n_samples",
+        size=FS_SMALL - 1,
+        accent=True,
+        va="top",
+    )
+    c.text(
+        6.3,
+        y + 0.15,
+        "Call blocks with\ndifferent arguments\nseparately.",
+        size=FS_SMALL,
+        ha="center",
+    )
+    return c.done()

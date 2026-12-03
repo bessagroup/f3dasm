@@ -97,3 +97,95 @@ def workflow_cluster_roles(t: Theme):
     c.text(bx + 0.65, 2.25, "nodes 1, 2 and 3", size=FS_SMALL)
     c.line([(bx + 0.65, 1.6), (bx + 0.65, ty + 0.72)], kind="relation")
     return c.done()
+
+
+@figure("array-job-timeline")
+def array_job_timeline(t: Theme):
+    c = Canvas(t, 7.2, 2.6)
+    x0, scale = 1.3, 0.55  # inches per second
+    rows = 3
+    # (task, start, end, label, kind). Task 0 samples and stores first; the
+    # other tasks sleep HPC_JOBID seconds, so that the data exists.
+    bars = [
+        (0, 0.0, 0.8, "sample", "sample"),
+        (0, 0.8, 2.8, "exp 0", "eval"),
+        (0, 2.8, 4.8, "exp 3", "eval"),
+        (0, 4.8, 6.8, "exp 6", "eval"),
+        (1, 0.0, 1.0, "sleep(1)", "sleep"),
+        (1, 1.0, 3.0, "exp 1", "eval"),
+        (1, 3.0, 5.0, "exp 4", "eval"),
+        (1, 5.0, 7.0, "exp 7", "eval"),
+        (2, 0.0, 2.0, "sleep(2)", "sleep"),
+        (2, 2.0, 4.0, "exp 2", "eval"),
+        (2, 4.0, 6.0, "exp 5", "eval"),
+        (2, 6.0, 8.0, "exp 8", "eval"),
+    ]
+    top = 2.0
+    for task in range(rows):
+        y = top - task * 0.45
+        c.text(x0 - 0.15, y + 0.12, f"task {task}", size=FS_SMALL, ha="right")
+        c.text(
+            x0 - 0.15,
+            y - 0.06,
+            f"HPC_JOBID={task}",
+            size=FS_SMALL - 2,
+            ha="right",
+            muted=True,
+            mono=True,
+        )
+    for task, start, end, label, kind in bars:
+        y = top - task * 0.45
+        bx, bw = x0 + start * scale, (end - start) * scale - 0.03
+        if kind == "sleep":
+            c.rect(
+                bx,
+                y - 0.08,
+                bw,
+                0.25,
+                fill=None,
+                lw=0.6,
+                linestyle=(0, (1, 2)),
+            )
+        else:
+            c.rect(
+                bx, y - 0.08, bw, 0.25, fill="fill", accent=(kind == "sample")
+            )
+        c.text(
+            bx + bw / 2,
+            y + 0.045,
+            label,
+            size=FS_SMALL - 1.5,
+            muted=(kind == "sleep"),
+            mono=(kind == "eval"),
+        )
+    # Waiting for the stored data.
+    c.line(
+        [(x0 + 0.8 * scale, top - 0.08), (x0 + 0.8 * scale, 0.75)],
+        kind="relation",
+    )
+    c.text(
+        x0 + 0.8 * scale + 0.05,
+        0.62,
+        "data stored: other tasks can start",
+        size=FS_SMALL - 1,
+        ha="left",
+        muted=True,
+    )
+    # Time axis.
+    c.arrow(x0, 0.4, x0 + 8.6 * scale, 0.4, lw=0.6, color=t.muted)
+    c.text(
+        x0 + 8.65 * scale,
+        0.4,
+        "time",
+        size=FS_SMALL - 1,
+        muted=True,
+        ha="left",
+    )
+    c.text(
+        x0,
+        0.2,
+        "Each task takes the next open experiment until none is left.",
+        size=FS_SMALL - 1,
+        ha="left",
+    )
+    return c.done()

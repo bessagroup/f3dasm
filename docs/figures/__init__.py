@@ -21,6 +21,7 @@ PAGE_MODULES: tuple[str, ...] = (
     "blocks",
     "carstoppingdistance",
     "cluster",
+    "gridsampler",
 )
 
 
