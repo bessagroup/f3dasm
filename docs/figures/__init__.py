@@ -11,6 +11,8 @@ import importlib
 # ``style.figure`` when it is imported.
 PAGE_MODULES: tuple[str, ...] = (
     "index",
+    "concepts",
+    "defaults",
     "blocks",
     "carstoppingdistance",
     "cluster",

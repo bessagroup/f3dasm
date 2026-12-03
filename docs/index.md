@@ -22,8 +22,8 @@ from f3dasm.design import Domain
 from f3dasm import (
     ExperimentData,
     create_sampler,
-    create_datagenerator,
     create_optimizer,
+    datagenerator,
 )
 
 # Define a 2D parameter space
@@ -36,7 +36,11 @@ domain.add_output('y')
 data = ExperimentData(domain=domain)
 data = create_sampler('random', seed=42).call(data=data, n_samples=20)
 
-evaluator = create_datagenerator('sphere', output_names='y')
+# The objective: the sphere function x0^2 + x1^2
+@datagenerator(output_names='y')
+def evaluator(x0: float, x1: float) -> float:
+    return x0**2 + x1**2
+
 evaluator.arm(data=data)
 data = evaluator.call(data=data)
 
@@ -46,6 +50,12 @@ step = (create_optimizer('tpesampler', output_name='y') >> evaluator).loop(50)
 step.arm(data=data)
 data = step.call(data=data)
 ```
+
+<figure markdown="span">
+  ![Contour plot of the sphere function on the square from -1 to 1. Twenty hollow circles show the random initial samples. Fifty filled points show the TPE suggestions, colored from grey (early) to amber (late), and they gather near the center. A star marks the best point, near the origin.](figures/svg/quickstart-sphere-trajectory-light.svg#only-light)
+  ![Contour plot of the sphere function on the square from -1 to 1. Twenty hollow circles show the random initial samples. Fifty filled points show the TPE suggestions, colored from grey (early) to amber (late), and they gather near the center. A star marks the best point, near the origin.](figures/svg/quickstart-sphere-trajectory-dark.svg#only-dark)
+  <figcaption>One run of the Quick Example: TPE moves its suggestions toward the minimum at the origin.</figcaption>
+</figure>
 
 ---
 

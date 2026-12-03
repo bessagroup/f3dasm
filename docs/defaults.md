@@ -86,6 +86,12 @@ The following built-in implementations of samplers can be used in the data-drive
 | Sobol Sequence sampling  | `"sobol"`  | `f3dasm.design.sobol`  | [scipy.stats.qmc.Sobol](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.qmc.Sobol.html)                |
 | Grid Search sampling     | `"grid"`   | `f3dasm.design.grid`   | [itertools.product](https://docs.python.org/3/library/itertools.html#itertools.product)                                 |
 
+<figure markdown="span">
+  ![Four square panels with 16 points each on the unit square. Random: the points clump and leave gaps. Latin: a 16 by 16 grid of strata, with exactly one point in each row and each column. Sobol: the points spread evenly. Grid: a regular 4 by 4 lattice that includes the edges.](figures/svg/sampler-comparison-light.svg#only-light)
+  ![Four square panels with 16 points each on the unit square. Random: the points clump and leave gaps. Latin: a 16 by 16 grid of strata, with exactly one point in each row and each column. Sobol: the points spread evenly. Grid: a regular 4 by 4 lattice that includes the edges.](figures/svg/sampler-comparison-dark.svg#only-dark)
+  <figcaption>Sixteen samples from each built-in sampler on the unit square.</figcaption>
+</figure>
+
 The Sobol sampler scrambles its sequence with the given `seed`, so different
 seeds give different designs. Sobol points are best balanced when the number of
 samples is a power of 2. It needs scipy 1.15 or newer, an optional dependency:
@@ -119,6 +125,12 @@ is issued.
 | Three-Hump              | `"threehump"`           | `f3dasm.datageneration.functions.threehump`             |
 | Zakharov                | `"zakharov"`            | `f3dasm.datageneration.functions.zakharov`              |
 
+<figure markdown="span">
+  ![A grid of 18 small contour maps, one for each benchmark function of the table, on its recommended 2D search domain. Light areas are low values. An amber dot marks the lowest point of each map.](figures/svg/benchmark-gallery-light.svg#only-light)
+  ![A grid of 18 small contour maps, one for each benchmark function of the table, on its recommended 2D search domain. Light areas are low values. An amber dot marks the lowest point of each map.](figures/svg/benchmark-gallery-dark.svg#only-dark)
+  <figcaption>The 18 benchmark functions in 2D. The shading shows the rank of the value, so that every function shows its structure.</figcaption>
+</figure>
+
 
 
 ## Implemented optimizers
@@ -131,3 +143,9 @@ The following implementations of optimizers can be found under the f3dasm.optimi
 | L-BFGS-B           | `"lbfgsb"`       | `f3dasm.optimization.lbfgsb`      | [scipy.minimize L-BFGS-B](https://docs.scipy.org/doc/scipy/reference/optimize.minimize-lbfgsb.html)       |
 | Nelder Mead        | `"neldermead"`   | `f3dasm.optimization.nelder_mead` | [scipy.minimize NelderMead](https://docs.scipy.org/doc/scipy/reference/optimize.minimize-neldermead.html) |
 | TPE Sampler        | `"tpe"`          | `f3dasm.optimization.tpesampler`  | [Optuna TPE Sampler](https://optuna.readthedocs.io/en/stable/_modules/optuna/samplers/_tpe/sampler.html) |
+
+<figure markdown="span">
+  ![Best value so far against the number of rows, on a log scale, for four optimizers on the paraboloid (x0 - 1.5)^2 + (x1 + 2)^2. All start from the same 10 Latin hypercube points. cg and lbfgsb reach the minimum in one or two iterations. neldermead goes down step by step to about 1e-5 in 30 iterations. tpe reaches about 0.1.](figures/svg/optimizer-convergence-light.svg#only-light)
+  ![Best value so far against the number of rows, on a log scale, for four optimizers on the paraboloid (x0 - 1.5)^2 + (x1 + 2)^2. All start from the same 10 Latin hypercube points. cg and lbfgsb reach the minimum in one or two iterations. neldermead goes down step by step to about 1e-5 in 30 iterations. tpe reaches about 0.1.](figures/svg/optimizer-convergence-dark.svg#only-dark)
+  <figcaption>One run of each built-in optimizer on the paraboloid of the Built-in Optimizers tutorial.</figcaption>
+</figure>

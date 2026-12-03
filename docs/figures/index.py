@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+from functools import cache
+
 import numpy as np
 from matplotlib.patches import Circle
 
-from .style import FS_SMALL, FS_TITLE, LW_THIN, Canvas, Theme, figure
+from .style import (
+    FS_SMALL,
+    FS_TITLE,
+    LW_THIN,
+    Canvas,
+    Theme,
+    figure,
+    finish,
+    plot,
+)
 
 
 def _panel(c: Canvas, x: float, y: float, w: float, h: float, title: str):
@@ -126,3 +137,110 @@ def data_driven_process(t: Theme):
         ox + s * (0.35 + 1) / 2, oy + s * (-0.25 + 1) / 2, r=0.05, accent=True
     )
     return c.done()
+
+
+@cache
+def _quick_example():
+    """Run the Quick Example of index.md, with a seeded TPE sampler."""
+    from f3dasm import ExperimentData, create_sampler, datagenerator
+    from f3dasm.design import Domain
+
+    from ._runs import inputs_outputs, seeded_tpe
+
+    domain = Domain()
+    domain.add_float(name="x0", low=-1.0, high=1.0)
+    domain.add_float(name="x1", low=-1.0, high=1.0)
+    domain.add_output("y")
+
+    @datagenerator(output_names="y")
+    def sphere(x0: float, x1: float) -> float:
+        return x0**2 + x1**2
+
+    data = ExperimentData(domain=domain)
+    data = create_sampler("random", seed=42).call(data=data, n_samples=20)
+    sphere.arm(data=data)
+    data = sphere.call(data=data)
+    loop = (seeded_tpe("y", seed=0) >> sphere).loop(50)
+    loop.arm(data=data)
+    data = loop.call(data=data)
+    return inputs_outputs(data)
+
+
+def trajectory_plot(t: Theme, x, y, n_initial: int, bounds, f, ax=None):
+    """Contour of ``f`` with the initial design and the optimizer points.
+
+    Shared by the sphere example of index.md and the quickstart.
+    """
+    if ax is None:
+        fig, ax = plot(4.6, 3.8)
+    else:
+        fig = ax.figure
+    (lo0, hi0), (lo1, hi1) = bounds
+    g0, g1 = np.meshgrid(
+        np.linspace(lo0, hi0, 200), np.linspace(lo1, hi1, 200)
+    )
+    ax.contourf(g0, g1, f(g0, g1), levels=12, cmap=t.surface())
+    ax.contour(g0, g1, f(g0, g1), levels=12, colors=t.faint, linewidths=0.4)
+    ax.scatter(
+        x[:n_initial, 0],
+        x[:n_initial, 1],
+        s=22,
+        facecolor="none",
+        edgecolor=t.fg,
+        lw=0.9,
+        label=f"initial design ({n_initial})",
+        zorder=3,
+    )
+    it = np.arange(len(x) - n_initial)
+    sc = ax.scatter(
+        x[n_initial:, 0],
+        x[n_initial:, 1],
+        c=it,
+        cmap=t.sequential(),
+        s=18,
+        edgecolor="none",
+        label=f"optimizer ({len(x) - n_initial})",
+        zorder=4,
+    )
+    best = int(np.argmin(y))
+    ax.scatter(
+        x[best, 0],
+        x[best, 1],
+        marker="*",
+        s=180,
+        facecolor=t.accent,
+        edgecolor=t.fg,
+        lw=0.8,
+        label="best",
+        zorder=5,
+    )
+    cb = fig.colorbar(sc, ax=ax, fraction=0.045, pad=0.03)
+    cb.set_label("optimizer iteration")
+    cb.outline.set_visible(False)
+    ax.set_xlim(lo0, hi0)
+    ax.set_ylim(lo1, hi1)
+    ax.set_aspect("equal")
+    ax.set_xlabel("$x_0$")
+    ax.set_ylabel("$x_1$")
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.17),
+        ncol=3,
+        handletextpad=0.3,
+        columnspacing=1.0,
+    )
+    return fig
+
+
+@figure("quickstart-sphere-trajectory")
+def quickstart_sphere_trajectory(t: Theme):
+    x, y = _quick_example()
+    fig = trajectory_plot(
+        t,
+        x,
+        y[:, 0],
+        n_initial=20,
+        bounds=((-1, 1), (-1, 1)),
+        f=lambda a, b: a**2 + b**2,
+    )
+    return finish(fig)
