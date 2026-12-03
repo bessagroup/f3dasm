@@ -8,12 +8,11 @@ This page explains the main building blocks of `f3dasm` and how they fit togethe
 
 The `f3dasm` workflow revolves around four core abstractions:
 
-```
-Domain ──> ExperimentData ──> Block(s) ──> Pipeline
-  │              │                │             │
-  │  defines     │  stores        │  processes  │  chains blocks
-  │  parameters  │  experiments   │  data       │  into workflows
-```
+<figure markdown="span">
+  ![Four objects from left to right. A Domain box with axes defines the columns of an ExperimentData table. The table goes into a Block and comes back. A Pipeline of three steps chains blocks.](figures/svg/core-abstractions-light.svg#only-light)
+  ![Four objects from left to right. A Domain box with axes defines the columns of an ExperimentData table. The table goes into a Block and comes back. A Pipeline of three steps chains blocks.](figures/svg/core-abstractions-dark.svg#only-dark)
+  <figcaption>The four core abstractions: Domain defines, ExperimentData stores, Blocks process and a Pipeline chains.</figcaption>
+</figure>
 
 1. A **Domain** defines the parameter space for your experiments.
 2. An **ExperimentData** object holds all your experimental data (inputs and outputs).
@@ -54,6 +53,12 @@ from f3dasm import ExperimentData
 
 data = ExperimentData(domain=domain)
 ```
+
+<figure markdown="span">
+  ![A table with an id column, input columns x0 and x1, an output column y and a job_status column. Two rows are finished and have a y value. The other rows are in progress, open and error, and have no y value. One row is highlighted as one ExperimentSample.](figures/svg/experimentdata-table-light.svg#only-light)
+  ![A table with an id column, input columns x0 and x1, an output column y and a job_status column. Two rows are finished and have a y value. The other rows are in progress, open and error, and have no y value. One row is highlighted as one ExperimentSample.](figures/svg/experimentdata-table-dark.svg#only-dark)
+  <figcaption>ExperimentData is a table: one row per ExperimentSample, with its inputs, outputs and job status.</figcaption>
+</figure>
 
 Key capabilities:
 
@@ -112,6 +117,12 @@ loop.arm(data)
 data = loop.call(data)
 ```
 
+<figure markdown="span">
+  ![Four panels. One Block turns data into new data. A ChainedBlock runs block a and then block b. A LoopBlock feeds the output of block a back into a, n times. The optimization loop is a LoopBlock around update_step followed by data_generator.](figures/svg/block-composition-light.svg#only-light)
+  ![Four panels. One Block turns data into new data. A ChainedBlock runs block a and then block b. A LoopBlock feeds the output of block a back into a, n times. The optimization loop is a LoopBlock around update_step followed by data_generator.](figures/svg/block-composition-dark.svg#only-dark)
+  <figcaption>Blocks compose: >> makes a ChainedBlock, .loop(n) makes a LoopBlock, and both together make the optimization loop.</figcaption>
+</figure>
+
 **Learn more:** [Understanding Blocks](notebooks/data-driven/blocks.ipynb) | [Built-in Defaults](defaults.md) | [API Reference](api/datageneration.md)
 
 ---
@@ -131,13 +142,19 @@ pipeline = Pipeline(
                 Step(block=evaluator),
                 Step(block=optimizer),
             ],
-            iterations=10,
+            n_iterations=10,
         ),
     ]
 )
 
-pipeline.execute(data)
+pipeline.run(mode="local")
 ```
+
+<figure markdown="span">
+  ![A Step with the sampler, then a dashed Loop box marked x10 that holds a Step with the evaluator and a Step with the optimizer, with an arrow back from the optimizer to the evaluator. Below: pipeline.run runs it locally or on SLURM.](figures/svg/pipeline-step-loop-light.svg#only-light)
+  ![A Step with the sampler, then a dashed Loop box marked x10 that holds a Step with the evaluator and a Step with the optimizer, with an arrow back from the optimizer to the evaluator. Below: pipeline.run runs it locally or on SLURM.](figures/svg/pipeline-step-loop-dark.svg#only-dark)
+  <figcaption>The pipeline runs the sampler step once, then the evaluator and optimizer steps ten times, locally or on SLURM.</figcaption>
+</figure>
 
 Key features:
 

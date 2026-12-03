@@ -4,13 +4,15 @@
             "type": "object",
             "to_disk": false,
             "store_function": null,
-            "load_function": null
+            "load_function": null,
+            "load_kwargs": null
         },
         "x1": {
             "type": "float",
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "lower_bound": 0.0,
             "upper_bound": 100.0,
             "log": false
@@ -20,6 +22,7 @@
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "lower_bound": 0.0,
             "upper_bound": 4.0,
             "log": false
@@ -29,6 +32,7 @@
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "lower_bound": 2,
             "upper_bound": 4,
             "step": 1
@@ -38,6 +42,7 @@
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "lower_bound": 74,
             "upper_bound": 99,
             "step": 1
@@ -47,6 +52,7 @@
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "categories": [
                 "test1",
                 "test2",
@@ -59,6 +65,7 @@
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "categories": [
                 0.9,
                 0.2,
@@ -71,13 +78,35 @@
             "to_disk": false,
             "store_function": null,
             "load_function": null,
+            "load_kwargs": null,
             "value": 0.9
+        },
+        "x8": {
+            "type": "array",
+            "to_disk": false,
+            "store_function": null,
+            "load_function": null,
+            "load_kwargs": null,
+            "shape": [
+                3
+            ],
+            "lower_bound": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "upper_bound": [
+                1.0,
+                1.0,
+                1.0
+            ]
         },
         "array_input": {
             "type": "object",
             "to_disk": true,
             "store_function": "8004951c000000000000008c085f5f6d61696e5f5f948c0b6e756d70795f73746f72659493942e",
-            "load_function": "8004951b000000000000008c085f5f6d61696e5f5f948c0a6e756d70795f6c6f61649493942e"
+            "load_function": "8004951b000000000000008c085f5f6d61696e5f5f948c0a6e756d70795f6c6f61649493942e",
+            "load_kwargs": null
         }
     },
     "output_space": {
@@ -85,13 +114,15 @@
             "type": "object",
             "to_disk": false,
             "store_function": null,
-            "load_function": null
+            "load_function": null,
+            "load_kwargs": null
         },
         "array_output": {
             "type": "object",
             "to_disk": true,
             "store_function": "8004951c000000000000008c085f5f6d61696e5f5f948c0b6e756d70795f73746f72659493942e",
-            "load_function": "8004951b000000000000008c085f5f6d61696e5f5f948c0a6e756d70795f6c6f61649493942e"
+            "load_function": "8004951b000000000000008c085f5f6d61696e5f5f948c0a6e756d70795f6c6f61649493942e",
+            "load_kwargs": null
         }
     }
 }

@@ -275,6 +275,26 @@ def test_domain_store(tmp_path):
     assert "param4" in data["input_space"]
 
 
+def test_domain_store_and_load_array_parameter(tmp_path):
+    domain = Domain()
+    domain.add_array("x", shape=(3,), low=0.0, high=1.0)
+    domain.add_array(
+        "w", shape=(2, 2), low=np.zeros((2, 2)), high=np.full((2, 2), 5.0)
+    )
+
+    json_file = tmp_path / "domain.json"
+    domain.store(json_file)
+
+    loaded_domain = Domain.from_file(json_file)
+
+    for name in ("x", "w"):
+        loaded = loaded_domain.input_space[name]
+        assert loaded == domain.input_space[name]
+        assert isinstance(loaded.lower_bound, np.ndarray)
+        assert isinstance(loaded.upper_bound, np.ndarray)
+        assert loaded.shape == domain.input_space[name].shape
+
+
 def test_domain_from_json(tmp_path):
     domain = Domain()
     domain.add_float("param1", 0.0, 1.0)

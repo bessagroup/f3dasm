@@ -837,8 +837,31 @@ class ArrayParameter(Parameter):
 
         if isinstance(self.lower_bound, float | int):
             self.lower_bound = np.full(self.shape, float(self.lower_bound))
+        elif isinstance(self.lower_bound, list | tuple):
+            self.lower_bound = np.asarray(self.lower_bound, dtype=float)
         if isinstance(self.upper_bound, float | int):
             self.upper_bound = np.full(self.shape, float(self.upper_bound))
+        elif isinstance(self.upper_bound, list | tuple):
+            self.upper_bound = np.asarray(self.upper_bound, dtype=float)
+
+    def to_dict(self) -> dict:
+        """Convert the ArrayParameter to a JSON-serializable dictionary.
+
+        The array bounds are written as nested lists, so that
+        ``Domain.store`` can write them to JSON. ``from_dict`` turns them
+        back into numpy arrays.
+
+        Returns
+        -------
+        dict
+            Dictionary representation of the ArrayParameter.
+        """
+        d = super().to_dict()
+        d["shape"] = list(self.shape)
+        for key in ("lower_bound", "upper_bound"):
+            if isinstance(d[key], np.ndarray):
+                d[key] = d[key].tolist()
+        return d
 
     def __eq__(self, other: Parameter) -> bool:
         """Check equality with another Parameter.

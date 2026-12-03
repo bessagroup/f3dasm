@@ -50,6 +50,42 @@ jobs:
       - name: Build documentation
         run: |
           mkdocs build
+  docs-figures:
+    # Runs the tutorial notebooks and checks that the committed figure SVGs
+    # match `python -m docs.figures`. cluster.ipynb and usehydra.ipynb are
+    # skipped: they need a cluster or a hydra config file. The versions are
+    # pinned, because the SVG bytes depend on them (docs/agents/figures.md).
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --editable '.[docs,all,figures]' nbconvert ipykernel \
+            --constraint docs/figures/constraints.txt
+
+      - name: Check that the figure SVGs are up to date
+        run: |
+          python -m docs.figures --check
+
+      - name: Run the notebooks
+        run: |
+          python -m docs.figures.notebooks --output-dir executed-notebooks
+
+      - name: Save the executed notebooks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: executed-notebooks
+          path: executed-notebooks/
+
   check_pre-commit:
     strategy:
       matrix:

@@ -1,0 +1,17 @@
+/* Figures made by docs/figures. Each figure is a light and a dark SVG.
+   Material hides the one that does not match the theme (#only-light and
+   #only-dark). These rules keep the SVGs inside the text column. */
+.md-typeset figure {
+  margin: 1.6em auto;
+}
+
+.md-typeset figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+.md-typeset figcaption {
+  max-width: 36rem;
+  margin-top: 0.4em;
+  color: var(--md-default-fg-color--light);
+}
