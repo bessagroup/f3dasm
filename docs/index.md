@@ -7,11 +7,9 @@
 # Summary
 **f3dasm** introduces a general and user-friendly data-driven Python package for researchers and practitioners working on design and analysis of materials and structures.
 
-<figure markdown="span">
-  ![A cycle of four panels: design of experiments, data generation, machine learning and optimization. Each stage feeds the next, and optimization feeds new designs back into the design of experiments.](figures/svg/data-driven-process-light.svg#only-light)
-  ![A cycle of four panels: design of experiments, data generation, machine learning and optimization. Each stage feeds the next, and optimization feeds new designs back into the design of experiments.](figures/svg/data-driven-process-dark.svg#only-dark)
-  <figcaption>The data-driven process: f3dasm gives one interface to each stage of the cycle.</figcaption>
-</figure>
+<p align="center">
+  <img src="./img/data-driven-process.png" width="100%" />
+</p>
 
 ---
 
