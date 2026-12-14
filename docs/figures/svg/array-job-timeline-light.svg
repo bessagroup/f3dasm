@@ -124,10 +124,20 @@ z
    </g>
    <g id="patch_14">
     <path d="M 125.28 48.96 
-L 125.28 133.2 
+L 125.28 63.36 
 " clip-path="url(#pea83357ffa)" style="fill: none; stroke-dasharray: 1.2,2.4; stroke-dashoffset: 0; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_15">
+    <path d="M 125.28 81.36 
+L 125.28 95.76 
+" clip-path="url(#pea83357ffa)" style="fill: none; stroke-dasharray: 1.2,2.4; stroke-dashoffset: 0; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 125.28 113.76 
+L 125.28 133.2 
+" clip-path="url(#pea83357ffa)" style="fill: none; stroke-dasharray: 1.2,2.4; stroke-dashoffset: 0; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_17">
     <path d="M 93.6 158.4 
 L 433.48918 158.4 
 " clip-path="url(#pea83357ffa)" style="fill: none; stroke: #8a8a8a; stroke-width: 0.6; stroke-linejoin: miter"/>
