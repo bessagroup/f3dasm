@@ -12,10 +12,11 @@ The rules for the shapes, colors and line styles are in
 
 from __future__ import annotations
 
+import colorsys
 import io
 import weakref
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import matplotlib
@@ -49,7 +50,8 @@ SVG_DIR = Path(__file__).parent / "svg"
 class Theme:
     """The colors of one site theme.
 
-    The figures are greyscale with amber as the only accent color.
+    The figures are greyscale with amber as the only accent color. A print
+    PDF can use another accent color (see :func:`with_accent`).
     """
 
     name: str
@@ -126,6 +128,47 @@ DARK = Theme(
 
 THEMES = (LIGHT, DARK)
 
+# How the light theme derives its accent fill and accent text from an accent
+# color (see :func:`with_accent`). The fill is this much of the accent on
+# white, as for amber. The text is the accent made darker until it has this
+# contrast with white (WCAG AA for normal text).
+ACCENT_FILL_SHARE = 0.22
+ACCENT_TEXT_CONTRAST = 4.5
+
+
+def with_accent(theme: Theme, accent: str) -> Theme:
+    """Return ``theme`` with ``accent`` as its accent color.
+
+    The accent fill is a light tint of ``accent`` (:data:`ACCENT_FILL_SHARE`
+    of the accent on white). The accent text keeps the hue and the
+    saturation of ``accent`` and gets darker until its contrast with white
+    is at least :data:`ACCENT_TEXT_CONTRAST`. Use it for the light theme
+    only: the dark theme needs a dark fill and light text.
+    """
+    rgb = np.array(matplotlib.colors.to_rgb(accent))
+    fill = ACCENT_FILL_SHARE * rgb + (1 - ACCENT_FILL_SHARE) * 1.0
+    h, light, sat = colorsys.rgb_to_hls(*rgb)
+    text = rgb
+    while _contrast_with_white(text) < ACCENT_TEXT_CONTRAST:
+        light -= 0.005
+        text = np.array(colorsys.hls_to_rgb(h, light, sat))
+    return replace(
+        theme,
+        accent=matplotlib.colors.to_hex(rgb),
+        accent_fill=matplotlib.colors.to_hex(fill),
+        accent_text=matplotlib.colors.to_hex(text),
+    )
+
+
+def _contrast_with_white(rgb: np.ndarray) -> float:
+    """Return the WCAG contrast ratio of ``rgb`` with white."""
+    linear = np.where(
+        rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4
+    )
+    luminance = float(np.dot([0.2126, 0.7152, 0.0722], linear))
+    return 1.05 / (luminance + 0.05)
+
+
 # =============================================================================
 # Base rcParams: fonts, line widths, determinism
 # =============================================================================
@@ -198,13 +241,15 @@ class PrintOptions:
     wider gets a new layout at this width, with the same font sizes. A
     diagram that is wider is scaled down as a whole, text and lines
     included. ``None`` keeps the width of the documentation figure.
-    ``font_scale`` multiplies every font size after that.
+    ``font_scale`` multiplies every font size after that. ``accent``
+    replaces the amber accent (see :func:`with_accent`).
     """
 
     font: str = FONT
     mono: str = MONO
     width: float | None = None
     font_scale: float = 1.0
+    accent: str | None = None
 
 
 # =============================================================================
@@ -258,14 +303,17 @@ def render_pdf(
     that the text stays text. Also returns the smallest font size in the
     PDF, in points: the size of that text when the PDF prints at 100 %.
     """
+    theme = LIGHT
+    if options.accent is not None:
+        theme = with_accent(LIGHT, options.accent)
     rc = {
         **BASE_RC,
-        **LIGHT.rc(),
+        **theme.rc(),
         **font_rc(options.font, options.mono),
         "pdf.fonttype": 42,
     }
     with plt.rc_context(rc):
-        fig = func(LIGHT)
+        fig = func(theme)
         pads = _LAYOUTS.get(fig)
         w, h = fig.get_size_inches()
         scale = 1.0

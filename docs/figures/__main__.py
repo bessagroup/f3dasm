@@ -9,7 +9,7 @@ Usage, from the repository root::
     python -m docs.figures --pdf DIR      # write print PDFs to DIR instead
 
 The print options (``--width``, ``--font``, ``--mono-font``,
-``--font-file`` and ``--font-scale``) apply only to the PDFs.
+``--font-file``, ``--font-scale`` and ``--accent``) apply only to the PDFs.
 """
 
 from __future__ import annotations
@@ -78,6 +78,12 @@ def main(argv: list[str] | None = None) -> int:
         metavar="K",
         help="multiply every font size by K (default: 1)",
     )
+    pdf.add_argument(
+        "--accent",
+        type=_color,
+        metavar="COLOR",
+        help="accent color, for example '#00a6d6' (default: amber)",
+    )
     args = parser.parse_args(argv)
     if args.pdf and args.check:
         parser.error("--pdf and --check cannot be used together")
@@ -136,6 +142,7 @@ def _write_pdfs(figures: dict, args: argparse.Namespace) -> int:
         mono=args.mono_font,
         width=args.width,
         font_scale=args.font_scale,
+        accent=args.accent,
     )
     args.pdf.mkdir(parents=True, exist_ok=True)
     for fig_id, func in sorted(figures.items()):
@@ -143,6 +150,17 @@ def _write_pdfs(figures: dict, args: argparse.Namespace) -> int:
         (args.pdf / f"{fig_id}.pdf").write_bytes(data)
         print(f"{fig_id:32s} smallest text {smallest:.1f} pt")
     return 0
+
+
+def _color(value: str) -> str:
+    """Return ``value`` as a hex color; accept hex digits without ``#``."""
+    from matplotlib.colors import is_color_like, to_hex
+
+    if not value.startswith("#") and len(value) == 6:
+        value = f"#{value}"
+    if not is_color_like(value):
+        raise argparse.ArgumentTypeError(f"not a color: {value!r}")
+    return to_hex(value)
 
 
 def _write_png(func, theme, path: Path) -> None:

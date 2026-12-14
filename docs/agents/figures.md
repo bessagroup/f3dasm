@@ -31,6 +31,7 @@ These options change only the PDFs:
 - `--font NAME` and `--mono-font NAME` set the text font and the code font. The defaults are DejaVu Sans and DejaVu Sans Mono. Math text uses the text font.
 - `--font-file FILE ...` adds font files that are not installed. Use static font files (one file for each weight). Matplotlib reads only the default weight of a variable font, so that bold text prints in the regular weight.
 - `--font-scale K` multiplies every font size by `K`.
+- `--accent COLOR` replaces the amber accent, for example `--accent '#00a6d6'`. The tool derives the accent fill and the accent text from this color in the same way for every color. The fill is 22 % of the accent on white. The text keeps the hue of the accent and gets darker until its contrast with white is at least 4.5:1, so that it stays readable. Without `--accent`, the PDFs use the amber of the site.
 
 For each figure, the command prints the smallest font size in the PDF. If you include the PDF at 100 % (in LaTeX, `\includegraphics` without a width), that is the printed size. For example:
 
