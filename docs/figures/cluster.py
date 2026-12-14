@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .style import FS_SMALL, Canvas, Theme, figure
+from .style import FS_SMALL, Canvas, Theme, figure, print_layout
 
 _LHS = [(0.1, 0.55), (0.3, 0.9), (0.5, 0.15), (0.7, 0.7), (0.9, 0.35)]
 
@@ -191,6 +191,101 @@ def array_job_timeline(t: Theme):
         0.2,
         "Each task takes the next open experiment until none is left.",
         size=FS_SMALL - 1,
+        ha="left",
+    )
+    return c.done()
+
+
+# =============================================================================
+# Print layouts: fixed text sizes at the print width (see style.print_layout)
+# =============================================================================
+
+
+@print_layout("array-job-timeline")
+def array_job_timeline_print(t: Theme, width: float):
+    c = Canvas(t, width, 2.55)
+    x0 = 0.98
+    ex = 1.2  # seconds per experiment
+    end = 2.0 + 3 * ex  # the last task ends here
+    scale = (width - x0 - 0.42) / (end + 0.3)  # inches per second
+    rows = 3
+    # (task, start, end, label, kind). Task 0 samples and stores first; the
+    # other tasks sleep HPC_JOBID seconds, so that the data exists.
+    bars = [
+        (0, 0.0, 0.8, "sample", "sample"),
+        (1, 0.0, 1.0, "sleep(1)", "sleep"),
+        (2, 0.0, 2.0, "sleep(2)", "sleep"),
+    ]
+    starts = (0.8, 1.0, 2.0)
+    for task in range(rows):
+        for k in range(3):
+            s0 = starts[task] + k * ex
+            bars.append((task, s0, s0 + ex, f"exp {task + 3 * k}", "eval"))
+    top, pitch, bh = 2.15, 0.5, 0.28
+    for task in range(rows):
+        y = top - task * pitch
+        c.text(x0 - 0.1, y + 0.08, f"task {task}", size=FS_SMALL, ha="right")
+        c.text(
+            x0 - 0.1,
+            y - 0.1,
+            f"HPC_JOBID={task}",
+            size=FS_SMALL,
+            ha="right",
+            muted=True,
+            mono=True,
+        )
+    for task, start, stop, label, kind in bars:
+        y = top - task * pitch
+        bx, bw = x0 + start * scale, (stop - start) * scale - 0.03
+        if kind == "sleep":
+            c.rect(
+                bx,
+                y - bh / 2,
+                bw,
+                bh,
+                fill=None,
+                lw=0.6,
+                linestyle=(0, (1, 2)),
+            )
+        else:
+            c.rect(
+                bx, y - bh / 2, bw, bh, fill="fill", accent=(kind == "sample")
+            )
+        c.text(
+            bx + bw / 2,
+            y,
+            label,
+            size=FS_SMALL,
+            muted=(kind == "sleep"),
+            mono=(kind == "eval"),
+        )
+    # Waiting for the stored data. The line passes behind the sleep boxes,
+    # so that it does not run through their labels.
+    stored_x = x0 + 0.8 * scale
+    ends = [top - bh / 2]
+    for task in range(1, rows):
+        y = top - task * pitch
+        ends += [y + bh / 2, y - bh / 2]
+    ends.append(0.82)
+    for y_start, y_end in zip(ends[::2], ends[1::2], strict=True):
+        c.line([(stored_x, y_start), (stored_x, y_end)], kind="relation")
+    c.text(
+        stored_x + 0.05,
+        0.75,
+        "data stored: other tasks can start",
+        size=FS_SMALL,
+        ha="left",
+        muted=True,
+    )
+    # Time axis.
+    axis_end = x0 + (end + 0.3) * scale
+    c.arrow(x0, 0.5, axis_end, 0.5, lw=0.6, color=t.muted)
+    c.text(axis_end + 0.05, 0.5, "time", size=FS_SMALL, muted=True, ha="left")
+    c.text(
+        x0,
+        0.2,
+        "Each task takes the next open experiment until none is left.",
+        size=FS_SMALL,
         ha="left",
     )
     return c.done()

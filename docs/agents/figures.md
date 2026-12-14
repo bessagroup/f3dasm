@@ -31,6 +31,7 @@ These options change only the PDFs:
 - `--font NAME` and `--mono-font NAME` set the text font and the code font. The defaults are DejaVu Sans and DejaVu Sans Mono. Math text uses the text font.
 - `--font-file FILE ...` adds font files that are not installed. Use static font files (one file for each weight). Matplotlib reads only the default weight of a variable font, so that bold text prints in the regular weight.
 - `--font-scale K` multiplies every font size by `K`.
+- `--accent COLOR` replaces the amber accent, for example `--accent '#00a6d6'`. The tool derives the accent fill and the accent text from this color in the same way for every color. The fill is 22 % of the accent on white. The text keeps the hue of the accent and gets darker until its contrast with white is at least 4.5:1, so that it stays readable. Without `--accent`, the PDFs use the amber of the site.
 
 For each figure, the command prints the smallest font size in the PDF. If you include the PDF at 100 % (in LaTeX, `\includegraphics` without a width), that is the printed size. For example:
 
@@ -38,6 +39,25 @@ For each figure, the command prints the smallest font size in the PDF. If you in
 python -m docs.figures --pdf ../thesis/figures/f3dasm --width 5 \
     --font Roboto --mono-font "Roboto Mono" \
     --font-file ~/fonts/Roboto-*.ttf ~/fonts/RobotoMono-*.ttf
+```
+
+### Print mode: fixed text sizes
+
+A shrunk diagram has small text: a diagram of 7.2 in at 5 in has notes of 5 pt. `--font-size PT` turns on the print mode. In the print mode, the text sizes are fixed in points and nothing is scaled after the drawing:
+
+- `--font-size PT` is the primary size: box titles, labels and other text that is `FS` or larger in the documentation figure.
+- `--small-font-size PT` is the secondary size: notes, code and small labels, which are smaller than `FS`. The default is `--font-size`.
+- `--width IN` is necessary. A plot gets a new layout at this width. A diagram is drawn by its print layout at this width.
+
+A print layout is a second function for a diagram, registered with `@print_layout("<id>")` in the module of the page. It takes the theme and the width in inches, and it draws the diagram for that width with the fixed sizes. Use the `FS` and `FS_SMALL` roles of `style.py`: the print mode turns them into the two sizes. `Canvas.measure()` and `Canvas.fit_x()` give the width of a text, so that a layout can make room for it. A print layout can use more height, fewer words or a different arrangement than the documentation figure. It does not change the SVGs.
+
+The print mode skips a diagram that has no print layout. For each figure, it also lists the text that leaves the figure or overlaps other text. The command exits 1 if it skipped a figure or found such text. The print layouts are made for one font and one width. If you change the font or the width, look at the PDFs again.
+
+```bash
+python -m docs.figures --pdf ../thesis/figures/f3dasm --width 5.0197 \
+    --font Erewhon --font-file fonts/*.ttf \
+    --font-size 10 --small-font-size 9 \
+    --only data-driven-process block-composition
 ```
 
 ## Make sure that a rerun gives the same bytes

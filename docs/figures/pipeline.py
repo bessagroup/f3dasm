@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .style import FS_SMALL, LW_THIN, Canvas, Theme, figure
+from .style import FS_SMALL, LW_THIN, Canvas, Theme, figure, print_layout
 
 
 @figure("pipeline-directory")
@@ -300,5 +300,85 @@ def waves_vs_refill(t: Theme):
         size=FS_SMALL - 1,
         muted=True,
         ha="left",
+    )
+    return c.done()
+
+
+# =============================================================================
+# Print layouts: fixed text sizes at the print width (see style.print_layout)
+# =============================================================================
+
+
+@print_layout("slurm-orchestrator")
+def slurm_orchestrator_print(t: Theme, width: float):
+    c = Canvas(t, width, 2.75)
+    top, bottom = 2.2, 0.8
+    c.text(0.02, top + 0.2, "orchestrator\njob", size=FS_SMALL, ha="left")
+    c.text(0.02, bottom + 0.3, "step\narray jobs", size=FS_SMALL, ha="left")
+    w, rw = 1.1, 0.7  # step box and run box widths
+    x0 = 0.92
+    gap = (width - 0.02 - x0 - 3 * w) / 2
+    xs = [x0 + i * (w + gap) for i in range(3)]
+    steps = (("create", 1), ("evaluate", 5), ("optimize", 1))
+    for i, (x, (name, n_tasks)) in enumerate(zip(xs, steps, strict=True)):
+        # One orchestrator run.
+        c.rounded(x, top, rw, 0.4, accent=True, radius=0.06)
+        c.text(x + rw / 2, top + 0.2, f"run {i + 1}", size=FS_SMALL)
+        # It submits the array job of one step.
+        c.line(
+            [(x + rw / 2, top), (x + rw / 2, bottom + 0.62)], kind="control"
+        )
+        c.text(
+            x + rw / 2 + 0.07,
+            top - 0.3,
+            "sbatch",
+            mono=True,
+            size=FS_SMALL,
+            ha="left",
+            muted=True,
+        )
+        # The array job: n tasks.
+        c.rect(x, bottom, w, 0.62, fill="fill")
+        c.text(x + w / 2, bottom + 0.46, f'step "{name}"', size=FS_SMALL)
+        tw = (w - 0.16) / max(n_tasks, 1)
+        for k in range(n_tasks):
+            c.rect(
+                x + 0.08 + k * tw + 0.02,
+                bottom + 0.08,
+                tw - 0.04,
+                0.2,
+                fill="faint",
+                lw=LW_THIN,
+            )
+        if i + 1 < len(xs):
+            nx = xs[i + 1]
+            vx = nx - gap / 2
+            # The next orchestrator run waits for this step: afterok.
+            c.line(
+                [
+                    (x + w, bottom + 0.31),
+                    (vx, bottom + 0.31),
+                    (vx, top + 0.2),
+                    (nx, top + 0.2),
+                ],
+                kind="control",
+                accent=True,
+            )
+            c.text(
+                vx - 0.06,
+                bottom + 0.82,
+                "afterok",
+                mono=True,
+                size=FS_SMALL,
+                accent=True,
+                ha="right",
+            )
+    c.text(
+        (x0 + width) / 2,
+        0.28,
+        "Each orchestrator run submits one step and resubmits\n"
+        "itself to start after that step ends.",
+        size=FS_SMALL,
+        muted=True,
     )
     return c.done()

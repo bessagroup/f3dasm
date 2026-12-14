@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from matplotlib.patches import FancyBboxPatch
 
-from .style import FS, FS_SMALL, LW_THIN, Canvas, Theme, figure
+from .style import (
+    FS,
+    FS_SMALL,
+    LW_THIN,
+    Canvas,
+    Theme,
+    figure,
+    print_layout,
+)
 
 
 def _dict(c: Canvas, x, y, w, title, rows, accent=False):
@@ -194,6 +202,142 @@ def to_disk_storage(t: Theme):
     c.text(
         3.45,
         0.5,
+        "load_function(path) reads it\nwhen you ask for the value",
+        size=FS_SMALL,
+        accent=True,
+    )
+    return c.done()
+
+
+# =============================================================================
+# Print layouts: fixed text sizes at the print width (see style.print_layout)
+# =============================================================================
+
+
+def _print_dict(c: Canvas, x, y, w, title, rows, accent=False):
+    """A dictionary for print: a title and key -> value rows."""
+    rh = 0.24
+    h = rh * (len(rows) + 1) + 0.08
+    c.rect(x, y - h, w, h, fill="fill", accent=accent)
+    c.text(
+        x + 0.1,
+        y - 0.17,
+        title,
+        mono=True,
+        size=FS_SMALL,
+        ha="left",
+        weight="bold",
+    )
+    for i, (key, value) in enumerate(rows):
+        ry = y - rh * (i + 1.5) - 0.04
+        c.text(x + 0.16, ry, f'"{key}"', mono=True, size=FS_SMALL, ha="left")
+        c.text(x + 0.62, ry, ":", mono=True, size=FS_SMALL, muted=True)
+        c.text(
+            x + 0.74,
+            ry,
+            value,
+            mono=True,
+            size=FS_SMALL,
+            ha="left",
+            muted=True,
+        )
+    return h
+
+
+@print_layout("domain-structure")
+def domain_structure_print(t: Theme, width: float):
+    c = Canvas(t, width, 2.75)
+    c.rect(0.02, 0.02, width - 0.04, 2.71, fill=None)
+    c.domain(0.14, 2.27, 0.36, 0.36, label=None)
+    c.text(0.62, 2.45, "Domain", weight="bold", ha="left")
+    dw = 3.25
+    top = 2.12
+    h = _print_dict(
+        c,
+        0.22,
+        top,
+        dw,
+        "input_space",
+        [
+            ("x1", "ContinuousParameter(0.0, 100.0)"),
+            ("x3", "DiscreteParameter(2, 4)"),
+            ("x5", "CategoricalParameter([...])"),
+            ("x7", "ConstantParameter(0.9)"),
+        ],
+        accent=True,
+    )
+    note_x = 0.22 + dw + 0.15
+    c.text(
+        note_x,
+        top - h / 2,
+        "add_float(...),\nadd_int(...),\n...",
+        mono=True,
+        size=FS_SMALL,
+        muted=True,
+        ha="left",
+    )
+    top -= h + 0.15
+    h = _print_dict(
+        c, 0.22, top, 2.2, "output_space", [("y", "OutputParameter()")]
+    )
+    c.text(
+        note_x,
+        top - h / 2,
+        "add_output(...)",
+        mono=True,
+        size=FS_SMALL,
+        muted=True,
+        ha="left",
+    )
+    return c.done()
+
+
+@print_layout("to-disk-storage")
+def to_disk_storage_print(t: Theme, width: float):
+    c = Canvas(t, width, 2.4)
+    # ExperimentData with a reference in one cell.
+    tx, ty = 0.02, 0.95
+    w, h = c.table(
+        tx,
+        ty,
+        n_rows=3,
+        in_cols=("x1",),
+        out_cols=("array_output",),
+        col_w=0.98,
+        status=False,
+        row_h=0.22,
+        size=FS_SMALL,
+        cells=[["12.5", "…/0.npy"], ["70.1", "…/1.npy"], ["3.3", "…/2.npy"]],
+        highlight_rows=[1],
+    )
+    c.text(
+        tx + w / 2,
+        ty - 0.33,
+        "ExperimentData:\nthe cell holds a path",
+        size=FS_SMALL,
+        muted=True,
+    )
+
+    # The file on disk.
+    fw = 1.75
+    fx, fy = width - 0.02 - fw, 1.15
+    c.folder(fx, fy - 0.3, fw, 0.85, "project_dir/", fill="fill")
+    c.file(fx + 0.07, fy, "array_output/1.npy", w=fw - 0.14, accent=True)
+
+    ry = ty + h - 0.22 * 2.5
+    gx = (tx + w + fx) / 2
+    c.line([(tx + w, ry + 0.06), (fx + 0.07, fy + 0.17)], kind="control")
+    c.text(
+        gx, 2.1, "store_function(object, path)\nwrites the file", size=FS_SMALL
+    )
+    c.line(
+        [(fx + 0.07, fy + 0.07), (tx + w, ry - 0.06)],
+        kind="control",
+        accent=True,
+    )
+    c.text(
+        gx,
+        0.35,
         "load_function(path) reads it\nwhen you ask for the value",
         size=FS_SMALL,
         accent=True,

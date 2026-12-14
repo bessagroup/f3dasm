@@ -16,6 +16,7 @@ from .style import (
     figure,
     finish,
     plot,
+    print_layout,
 )
 
 
@@ -244,3 +245,124 @@ def quickstart_sphere_trajectory(t: Theme):
         f=lambda a, b: a**2 + b**2,
     )
     return finish(fig)
+
+
+# =============================================================================
+# Print layouts: fixed text sizes at the print width (see style.print_layout)
+# =============================================================================
+
+
+@print_layout("data-driven-process")
+def data_driven_process_print(t: Theme, width: float):
+    wn, we, h = 1.9, 1.55, 1.25  # north/south and east/west panel sizes
+    cx = width / 2
+    a = cx - we - 0.02  # from the center to the east and west panels
+    rise = h / 2 - 0.08  # bottom of the north panel above the center
+    height = 2 * (rise + h) + 0.04
+    cy = height / 2
+    c = Canvas(t, width, height)
+
+    def panel(x, y, w, title):
+        c.rounded(x, y, w, h, fill="fill", radius=0.07)
+        c.text(x + w / 2, y + h - 0.18, title, weight="bold")
+
+    # The cycle behind the panels.
+    r = 1.3
+    c.ax.add_patch(
+        Circle((cx, cy), r, fill=False, edgecolor=t.faint, lw=8, zorder=0)
+    )
+    for angle in (45, 135, 225, 315):
+        ang = np.deg2rad(angle)
+        x0, y0 = cx + r * np.cos(ang), cy + r * np.sin(ang)
+        dx, dy = np.sin(ang), -np.cos(ang)
+        c.arrow(
+            x0 - 0.1 * dx,
+            y0 - 0.1 * dy,
+            x0 + 0.12 * dx,
+            y0 + 0.12 * dy,
+            accent=True,
+            lw=2.0,
+        )
+
+    # North: design of experiments.
+    x, y = cx - wn / 2, cy + rise
+    panel(x, y, wn, "Design of experiments")
+    rng = np.random.default_rng(3)
+    pts = rng.uniform(0.05, 0.95, size=(14, 2))
+    c.domain(x + wn / 2 - 0.4, y + 0.1, 0.8, 0.8, label=None, points=pts)
+
+    # East: data generation.
+    x, y = cx + a, cy - h / 2
+    panel(x, y, we, "Data generation")
+    my = y + 0.5
+    c.dot(x + 0.15, my, r=0.04)
+    c.arrow(x + 0.19, my, x + 0.3, my)
+    c.block(x + 0.3, my - 0.18, 0.55, 0.36, "f(x)", mono=True, io=False)
+    c.arrow(x + 0.85, my, x + 0.97, my)
+    xs = np.linspace(0, 1, 40)
+    c.ax.plot(
+        x + 1.0 + 0.46 * xs,
+        y + 0.22 + 0.62 * np.sin(np.pi * xs) * (1 - 0.4 * xs),
+        color=t.fg,
+        lw=1.2,
+    )
+    c.line(
+        [(x + 1.0, y + 0.9), (x + 1.0, y + 0.22), (x + 1.5, y + 0.22)],
+        head=False,
+        lw=LW_THIN,
+        color=t.muted,
+    )
+
+    # South: machine learning.
+    x, y = cx - wn / 2, cy - rise - h
+    panel(x, y, wn, "Machine learning")
+    xs = np.linspace(0, 1, 60)
+    ys = 0.5 + 0.35 * np.sin(2.6 * np.pi * xs) * np.exp(-xs)
+    x0, y0, sw, sh = x + 0.3, y + 0.1, 1.3, 0.8
+    c.ax.fill_between(
+        x0 + sw * xs,
+        y0 + sh * (ys - 0.12),
+        y0 + sh * (ys + 0.12),
+        color=t.faint,
+        lw=0,
+    )
+    c.ax.plot(x0 + sw * xs, y0 + sh * ys, color=t.fg, lw=1.2)
+    for px in (0.05, 0.22, 0.4, 0.63, 0.81, 0.97):
+        py = 0.5 + 0.35 * np.sin(2.6 * np.pi * px) * np.exp(-px)
+        c.dot(x0 + sw * px, y0 + sh * py, r=0.032, accent=True)
+
+    # West: optimization.
+    x, y = cx - a - we, cy - h / 2
+    panel(x, y, we, "Optimization")
+    gx, gy = np.meshgrid(np.linspace(-1, 1, 80), np.linspace(-1, 1, 80))
+    gz = (gx - 0.35) ** 2 + 1.6 * (gy + 0.25) ** 2
+    ox, oy, s = x + 0.2, y + 0.08, 0.85
+    c.ax.contour(
+        ox + s * (gx + 1) / 2,
+        oy + s * (gy + 1) / 2,
+        gz,
+        levels=7,
+        colors=t.muted,
+        linewidths=0.5,
+    )
+    path = np.array(
+        [
+            [-0.8, 0.7],
+            [-0.35, 0.45],
+            [-0.05, 0.05],
+            [0.2, -0.15],
+            [0.35, -0.25],
+        ]
+    )
+    c.ax.plot(
+        ox + s * (path[:, 0] + 1) / 2,
+        oy + s * (path[:, 1] + 1) / 2,
+        color=t.fg,
+        lw=1.1,
+        marker="o",
+        ms=2.6,
+    )
+    bx, by = ox + s * (0.35 + 1) / 2, oy + s * (-0.25 + 1) / 2
+    c.dot(bx, by, r=0.045, accent=True)
+    c.text(bx + 0.09, by - 0.06, "best", size=FS_SMALL, accent=True, ha="left")
+    return c.done()
