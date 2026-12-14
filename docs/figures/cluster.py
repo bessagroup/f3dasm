@@ -158,13 +158,18 @@ def array_job_timeline(t: Theme):
             muted=(kind == "sleep"),
             mono=(kind == "eval"),
         )
-    # Waiting for the stored data.
-    c.line(
-        [(x0 + 0.8 * scale, top - 0.08), (x0 + 0.8 * scale, 0.75)],
-        kind="relation",
-    )
+    # Waiting for the stored data. The line passes behind the sleep boxes,
+    # so that it does not run through their labels.
+    stored_x = x0 + 0.8 * scale
+    ends = [top - 0.08]
+    for task in range(1, rows):
+        y = top - task * 0.45
+        ends += [y + 0.17, y - 0.08]
+    ends.append(0.75)
+    for y_start, y_end in zip(ends[::2], ends[1::2], strict=True):
+        c.line([(stored_x, y_start), (stored_x, y_end)], kind="relation")
     c.text(
-        x0 + 0.8 * scale + 0.05,
+        stored_x + 0.05,
         0.62,
         "data stored: other tasks can start",
         size=FS_SMALL - 1,

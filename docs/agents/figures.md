@@ -18,6 +18,26 @@ python -m docs.figures                  # write all SVGs
 python -m docs.figures --only block     # write some figures
 python -m docs.figures --png /tmp/prev  # also write PNG previews to look at
 python -m docs.figures --check          # write nothing, exit 1 if an SVG is stale
+python -m docs.figures --pdf /tmp/pdf   # write print PDFs, not the SVGs
+```
+
+## PDFs for print
+
+Other documents, for example a dissertation, use the same figures in print. `--pdf DIR` writes one `<id>.pdf` for each figure to `DIR`. It does not write or change the SVGs. A PDF uses the light theme and embeds its fonts as TrueType (`pdf.fonttype: 42`), so that the text stays text.
+
+These options change only the PDFs:
+
+- `--width IN` sets the largest width in inches. A plot that is wider gets a new layout at this width, with the same font sizes. A diagram that is wider is scaled down as a whole. Its text gets smaller by the same factor, because a diagram is drawn in inches.
+- `--font NAME` and `--mono-font NAME` set the text font and the code font. The defaults are DejaVu Sans and DejaVu Sans Mono. Math text uses the text font.
+- `--font-file FILE ...` adds font files that are not installed. Use static font files (one file for each weight). Matplotlib reads only the default weight of a variable font, so that bold text prints in the regular weight.
+- `--font-scale K` multiplies every font size by `K`.
+
+For each figure, the command prints the smallest font size in the PDF. If you include the PDF at 100 % (in LaTeX, `\includegraphics` without a width), that is the printed size. For example:
+
+```bash
+python -m docs.figures --pdf ../thesis/figures/f3dasm --width 5 \
+    --font Roboto --mono-font "Roboto Mono" \
+    --font-file ~/fonts/Roboto-*.ttf ~/fonts/RobotoMono-*.ttf
 ```
 
 ## Make sure that a rerun gives the same bytes

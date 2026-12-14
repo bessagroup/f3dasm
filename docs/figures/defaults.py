@@ -159,7 +159,7 @@ def benchmark_gallery(t: Theme):
         for spine in ax.spines.values():
             spine.set_visible(True)
             spine.set_color(t.faint)
-    fig.tight_layout(pad=0.3, h_pad=0.6, w_pad=0.4)
+    finish(fig, pad=0.3, h_pad=0.6, w_pad=0.4)
     return fig
 
 
