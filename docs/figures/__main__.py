@@ -6,6 +6,10 @@ Usage, from the repository root::
     python -m docs.figures --check        # fail if a committed SVG is stale
     python -m docs.figures --only block   # write only the given figure ids
     python -m docs.figures --png DIR      # also write PNG previews to DIR
+    python -m docs.figures --pdf DIR      # write print PDFs to DIR instead
+
+The print options (``--width``, ``--font``, ``--mono-font``,
+``--font-file`` and ``--font-scale``) apply only to the PDFs.
 """
 
 from __future__ import annotations
@@ -15,7 +19,17 @@ import sys
 from pathlib import Path
 
 from . import load_all
-from .style import SVG_DIR, THEMES, registry, render, svg_path
+from .style import (
+    FONT,
+    MONO,
+    SVG_DIR,
+    THEMES,
+    PrintOptions,
+    registry,
+    render,
+    render_pdf,
+    svg_path,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,7 +45,42 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--png", type=Path, metavar="DIR", help="also write PNG previews"
     )
+    pdf = parser.add_argument_group(
+        "print", "write light-theme PDFs for print, not the SVGs"
+    )
+    pdf.add_argument(
+        "--pdf", type=Path, metavar="DIR", help="write <id>.pdf files to DIR"
+    )
+    pdf.add_argument(
+        "--width",
+        type=float,
+        metavar="IN",
+        help="largest PDF width in inches; wider figures are fitted to it",
+    )
+    pdf.add_argument(
+        "--font", default=FONT, help=f"text font (default: {FONT})"
+    )
+    pdf.add_argument(
+        "--mono-font", default=MONO, help=f"code font (default: {MONO})"
+    )
+    pdf.add_argument(
+        "--font-file",
+        type=Path,
+        nargs="+",
+        default=[],
+        metavar="FILE",
+        help="font files to use that are not installed",
+    )
+    pdf.add_argument(
+        "--font-scale",
+        type=float,
+        default=1.0,
+        metavar="K",
+        help="multiply every font size by K (default: 1)",
+    )
     args = parser.parse_args(argv)
+    if args.pdf and args.check:
+        parser.error("--pdf and --check cannot be used together")
 
     load_all()
     figures = registry()
@@ -40,6 +89,9 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             parser.error(f"unknown figure ids: {', '.join(unknown)}")
         figures = {k: v for k, v in figures.items() if k in args.only}
+
+    if args.pdf:
+        return _write_pdfs(figures, args)
 
     expected: set[Path] = set()
     stale: list[str] = []
@@ -71,6 +123,25 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {name}")
         print("Run `python -m docs.figures` and commit the result.")
         return 1
+    return 0
+
+
+def _write_pdfs(figures: dict, args: argparse.Namespace) -> int:
+    from matplotlib import font_manager
+
+    for path in args.font_file:
+        font_manager.fontManager.addfont(str(path))
+    options = PrintOptions(
+        font=args.font,
+        mono=args.mono_font,
+        width=args.width,
+        font_scale=args.font_scale,
+    )
+    args.pdf.mkdir(parents=True, exist_ok=True)
+    for fig_id, func in sorted(figures.items()):
+        data, smallest = render_pdf(func, options)
+        (args.pdf / f"{fig_id}.pdf").write_bytes(data)
+        print(f"{fig_id:32s} smallest text {smallest:.1f} pt")
     return 0
 
 

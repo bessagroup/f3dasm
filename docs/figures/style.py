@@ -13,6 +13,7 @@ The rules for the shapes, colors and line styles are in
 from __future__ import annotations
 
 import io
+import weakref
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,14 +25,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+from matplotlib.collections import Collection  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import (  # noqa: E402
     Circle,
     FancyArrowPatch,
     FancyBboxPatch,
+    Patch,
     Rectangle,
 )
 from matplotlib.path import Path as MplPath  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
 
 SVG_DIR = Path(__file__).parent / "svg"
 
@@ -159,6 +164,49 @@ BASE_RC = {
     "path.simplify": False,
 }
 
+
+def font_rc(font: str = FONT, mono: str = MONO) -> dict:
+    """Return the rcParams that set the text font and the code font.
+
+    Math text (``$x_0$``) uses ``font`` too. The DejaVu fonts stay in the
+    list as a fallback for the characters that ``font`` does not have.
+    """
+    rc = {
+        "font.sans-serif": list(dict.fromkeys([font, FONT])),
+        "font.monospace": list(dict.fromkeys([mono, MONO])),
+    }
+    if font == FONT:
+        rc["mathtext.fontset"] = "dejavusans"
+    else:
+        rc.update(
+            {
+                "mathtext.fontset": "custom",
+                "mathtext.rm": font,
+                "mathtext.sf": font,
+                "mathtext.it": f"{font}:italic",
+                "mathtext.bf": f"{font}:bold",
+            }
+        )
+    return rc
+
+
+@dataclass(frozen=True)
+class PrintOptions:
+    """How :func:`render_pdf` adapts a figure for print.
+
+    ``width`` is the largest width of the PDF in inches. A plot that is
+    wider gets a new layout at this width, with the same font sizes. A
+    diagram that is wider is scaled down as a whole, text and lines
+    included. ``None`` keeps the width of the documentation figure.
+    ``font_scale`` multiplies every font size after that.
+    """
+
+    font: str = FONT
+    mono: str = MONO
+    width: float | None = None
+    font_scale: float = 1.0
+
+
 # =============================================================================
 # Registry
 # =============================================================================
@@ -201,6 +249,72 @@ def render(func: FigureFunction, theme: Theme) -> bytes:
     return buffer.getvalue()
 
 
+def render_pdf(
+    func: FigureFunction, options: PrintOptions = PrintOptions()
+) -> tuple[bytes, float]:
+    """Draw one figure for print and return the PDF bytes.
+
+    The PDF uses the light theme. The fonts are embedded as TrueType, so
+    that the text stays text. Also returns the smallest font size in the
+    PDF, in points: the size of that text when the PDF prints at 100 %.
+    """
+    rc = {
+        **BASE_RC,
+        **LIGHT.rc(),
+        **font_rc(options.font, options.mono),
+        "pdf.fonttype": 42,
+    }
+    with plt.rc_context(rc):
+        fig = func(LIGHT)
+        pads = _LAYOUTS.get(fig)
+        w, h = fig.get_size_inches()
+        scale = 1.0
+        if options.width is not None and w > options.width:
+            scale = options.width / w
+        if pads is None:
+            # A diagram is drawn in inches: scale the whole drawing.
+            _scale_artists(fig, scale)
+        fig.set_size_inches(w * scale, h * scale)
+        texts = [t for t in fig.findobj(Text) if t.get_text().strip()]
+        for t in texts:
+            t.set_fontsize(t.get_fontsize() * options.font_scale)
+        if pads is not None:
+            # A plot gets a new layout for the new size and fonts.
+            fig.tight_layout(**pads)
+        smallest = min((t.get_fontsize() for t in texts), default=0.0)
+        buffer = io.BytesIO()
+        fig.savefig(
+            buffer,
+            format="pdf",
+            transparent=True,
+            metadata={"CreationDate": None, "Creator": None, "Producer": None},
+        )
+        plt.close(fig)
+    return buffer.getvalue(), smallest
+
+
+def _scale_artists(fig: Figure, scale: float) -> None:
+    """Scale the text, line widths and marker sizes of ``fig``."""
+    if scale == 1.0:
+        return
+    for artist in fig.findobj():
+        if isinstance(artist, Text):
+            artist.set_fontsize(artist.get_fontsize() * scale)
+        elif isinstance(artist, Line2D):
+            artist.set_linewidth(artist.get_linewidth() * scale)
+            artist.set_markersize(artist.get_markersize() * scale)
+        elif isinstance(artist, FancyArrowPatch):
+            artist.set_linewidth(artist.get_linewidth() * scale)
+            artist.set_mutation_scale(artist.get_mutation_scale() * scale)
+        elif isinstance(artist, Patch):
+            artist.set_linewidth(artist.get_linewidth() * scale)
+        elif isinstance(artist, Collection):
+            artist.set_linewidths(np.asarray(artist.get_linewidths()) * scale)
+            sizes = getattr(artist, "get_sizes", lambda: None)()
+            if sizes is not None and len(sizes):
+                artist.set_sizes(np.asarray(sizes) * scale**2)
+
+
 def svg_path(fig_id: str, theme: Theme) -> Path:
     """Return the path of the committed SVG of ``fig_id`` in ``theme``."""
     return SVG_DIR / f"{fig_id}-{theme.name}.svg"
@@ -217,10 +331,22 @@ def plot(width: float = 6.0, height: float = 3.6, **kwargs):
     return fig, ax
 
 
-def finish(fig: Figure) -> Figure:
-    """Apply the standard layout to a plot."""
-    fig.tight_layout(pad=0.4)
+def finish(fig: Figure, **pads: float) -> Figure:
+    """Apply the standard layout to a plot.
+
+    ``pads`` are the keyword arguments of ``Figure.tight_layout``. The
+    default is ``pad=0.4``. The figure remembers them, so that a print copy
+    at a narrower width (see :func:`render_pdf`) gets the same kind of
+    layout.
+    """
+    pads = pads or {"pad": 0.4}
+    fig.tight_layout(**pads)
+    _LAYOUTS[fig] = pads
     return fig
+
+
+# The tight-layout pads of each plot, by figure. A diagram has no entry.
+_LAYOUTS: weakref.WeakKeyDictionary[Figure, dict] = weakref.WeakKeyDictionary()
 
 
 def stable(
