@@ -41,6 +41,25 @@ python -m docs.figures --pdf ../thesis/figures/f3dasm --width 5 \
     --font-file ~/fonts/Roboto-*.ttf ~/fonts/RobotoMono-*.ttf
 ```
 
+### Print mode: fixed text sizes
+
+A shrunk diagram has small text: a diagram of 7.2 in at 5 in has notes of 5 pt. `--font-size PT` turns on the print mode. In the print mode, the text sizes are fixed in points and nothing is scaled after the drawing:
+
+- `--font-size PT` is the primary size: box titles, labels and other text that is `FS` or larger in the documentation figure.
+- `--small-font-size PT` is the secondary size: notes, code and small labels, which are smaller than `FS`. The default is `--font-size`.
+- `--width IN` is necessary. A plot gets a new layout at this width. A diagram is drawn by its print layout at this width.
+
+A print layout is a second function for a diagram, registered with `@print_layout("<id>")` in the module of the page. It takes the theme and the width in inches, and it draws the diagram for that width with the fixed sizes. Use the `FS` and `FS_SMALL` roles of `style.py`: the print mode turns them into the two sizes. `Canvas.measure()` and `Canvas.fit_x()` give the width of a text, so that a layout can make room for it. A print layout can use more height, fewer words or a different arrangement than the documentation figure. It does not change the SVGs.
+
+The print mode skips a diagram that has no print layout. For each figure, it also lists the text that leaves the figure or overlaps other text. The command exits 1 if it skipped a figure or found such text. The print layouts are made for one font and one width. If you change the font or the width, look at the PDFs again.
+
+```bash
+python -m docs.figures --pdf ../thesis/figures/f3dasm --width 5.0197 \
+    --font Erewhon --font-file fonts/*.ttf \
+    --font-size 10 --small-font-size 9 \
+    --only data-driven-process block-composition
+```
+
 ## Make sure that a rerun gives the same bytes
 
 The CI job `docs-figures` runs `python -m docs.figures --check`. The job fails if a committed SVG differs from the new output. These rules keep the output stable:

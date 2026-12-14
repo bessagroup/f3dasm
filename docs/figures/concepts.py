@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .style import FS, FS_SMALL, Canvas, Theme, figure
+from .style import FS, FS_SMALL, Canvas, Theme, figure, print_layout
 
 _PTS = [(0.15, 0.6), (0.35, 0.2), (0.55, 0.85), (0.75, 0.45), (0.9, 0.1)]
 
@@ -258,4 +258,166 @@ def pipeline_step_loop(t: Theme):
     c.text(3.6, 0.42, "pipeline.run(mode=...)", mono=True, size=FS_SMALL)
     c.text(2.2, 0.15, '"local": in this process', size=FS_SMALL, muted=True)
     c.text(5.1, 0.15, '"slurm": one job per step', size=FS_SMALL, muted=True)
+    return c.done()
+
+
+# =============================================================================
+# Print layouts: fixed text sizes at the print width (see style.print_layout)
+# =============================================================================
+
+
+@print_layout("core-abstractions")
+def core_abstractions_print(t: Theme, width: float):
+    c = Canvas(t, width, 2.0)
+    y = 0.95
+    gap = 0.24
+    dw, bw, pw = 0.72, 0.72, 0.95
+    row_h, col_w, status_w = 0.19, 0.27, 0.82
+    tw = 0.24 + 3 * col_w + status_w
+    x = (width - (dw + tw + bw + pw + 3 * gap)) / 2
+    th = row_h * 4
+    mid = y + th / 2
+
+    # Domain.
+    c.domain(x, mid - dw / 2, dw, dw, label=None, points=_PTS)
+    dx = x + dw / 2
+    # ExperimentData.
+    tx = x + dw + gap
+    c.table(
+        tx,
+        y,
+        n_rows=3,
+        col_w=col_w,
+        status_w=status_w,
+        row_h=row_h,
+        size=FS_SMALL,
+        in_cols=("x0", "x1"),
+        out_cols=("y",),
+    )
+    c.line([(x + dw, mid), (tx, mid)], kind="relation")
+    # Block.
+    bx = tx + tw + gap
+    c.arrow(tx + tw, mid + 0.12, bx, mid + 0.12)
+    c.block(bx, mid - 0.2, bw, 0.4, "Block")
+    c.line([(bx, mid - 0.12), (tx + tw, mid - 0.12)])
+    # Pipeline.
+    px = bx + bw + gap
+    sh, pitch = 0.22, 0.3
+    top = mid + pitch - sh / 2
+    for i in range(3):
+        c.step(px, top - i * pitch, pw, sh, f"Step {i + 1}", mono=False)
+        if i:
+            c.line(
+                [
+                    (px + pw / 2, top - (i - 1) * pitch),
+                    (px + pw / 2, top - i * pitch + sh),
+                ],
+                kind="flow",
+            )
+    c.line([(bx + bw, mid), (px, mid)], kind="relation")
+
+    labels = (
+        (dx, "Domain", "defines the\nparameters"),
+        (tx + tw / 2, "ExperimentData", "stores the\nexperiments"),
+        (bx + bw / 2, "Block", "processes\nthe data"),
+        (px + pw / 2, "Pipeline", "chains blocks\ninto a workflow"),
+    )
+    for lx, name, what in labels:
+        c.text(c.fit_x(lx, name, weight="bold"), 0.68, name, weight="bold")
+        what_x = c.fit_x(lx, what, size=FS_SMALL)
+        c.text(what_x, 0.3, what, size=FS_SMALL, muted=True)
+    return c.done()
+
+
+def _print_data(c: Canvas, x: float, y: float) -> None:
+    c.data_icon(x, y - 0.13, 0.3, 0.26, rows=2)
+
+
+def _print_loop_back(c: Canvas, x0: float, x1: float, x_back: float, y: float):
+    """The accent line that feeds the output of a loop back to its input."""
+    c.line(
+        [
+            (x0, y),
+            (x1, y),
+            (x1, y - 0.36),
+            (x_back, y - 0.36),
+            (x_back, y - 0.2),
+        ],
+        accent=True,
+    )
+
+
+@print_layout("block-composition")
+def block_composition_print(t: Theme, width: float):
+    c = Canvas(t, width, 3.3)
+    xr = 1.65  # left edge of the right column
+    a = 0.13  # arrow length
+
+    def caption(x, y, s):
+        x = c.fit_x(x, s, size=FS_SMALL, mono=True)
+        c.text(x, y, s, size=FS_SMALL, mono=True, muted=True)
+
+    def title(x, y, s):
+        c.text(x, y, s, weight="bold", ha="left")
+
+    # 1. One block.
+    y = 2.65
+    title(0.02, 3.13, "one Block")
+    _print_data(c, 0.02, y)
+    c.arrow(0.32, y, 0.32 + a, y)
+    c.block(0.45, y - 0.2, 0.5, 0.4, "a", mono=True, accent=True)
+    c.arrow(0.95, y, 0.95 + a, y)
+    _print_data(c, 0.95 + a, y)
+    caption(0.7, y - 0.48, "a.call(data)")
+
+    # 2. A ChainedBlock.
+    title(xr, 3.13, "ChainedBlock")
+    _print_data(c, xr, y)
+    cx = xr + 0.3 + a
+    c.arrow(xr + 0.3, y, cx, y)
+    c.rounded(cx, y - 0.3, 1.36, 0.6, fill=None, accent=True)
+    c.block(cx + 0.08, y - 0.2, 0.45, 0.4, "a", mono=True)
+    c.arrow(cx + 0.53, y, cx + 0.83, y)
+    c.block(cx + 0.83, y - 0.2, 0.45, 0.4, "b", mono=True)
+    c.arrow(cx + 1.36, y, cx + 1.36 + a, y)
+    _print_data(c, cx + 1.36 + a, y)
+    caption(cx + 0.68, y - 0.48, "(a >> b).call(data)")
+
+    # 3. A LoopBlock.
+    y = 1.05
+    title(0.02, 1.68, "LoopBlock")
+    _print_data(c, 0.02, y)
+    lx = 0.32 + a
+    c.arrow(0.32, y, lx, y)
+    c.rounded(lx, y - 0.46, 0.7, 0.76, fill=None, accent=True)
+    c.block(lx + 0.08, y - 0.2, 0.45, 0.4, "a", mono=True)
+    _print_loop_back(c, lx + 0.53, lx + 0.6, lx + 0.3, y)
+    c.arrow(lx + 0.7, y, lx + 0.7 + a, y)
+    _print_data(c, lx + 0.7 + a, y)
+    caption(lx + 0.35, y - 0.68, "a.loop(n).call(data)")
+
+    # 4. The optimization loop: update step and data generator.
+    title(xr, 1.68, "optimization loop")
+    _print_data(c, xr, y)
+    ox = xr + 0.3 + a
+    c.arrow(xr + 0.3, y, ox, y)
+    c.rounded(ox, y - 0.46, 2.48, 0.76, fill=None, accent=True)
+    c.block(
+        ox + 0.08, y - 0.2, 0.92, 0.4, "update_step", mono=True, size=FS_SMALL
+    )
+    c.arrow(ox + 1.0, y, ox + 1.18, y)
+    c.block(
+        ox + 1.18,
+        y - 0.2,
+        1.15,
+        0.4,
+        "data_generator",
+        mono=True,
+        size=FS_SMALL,
+    )
+    _print_loop_back(c, ox + 2.33, ox + 2.41, ox + 0.54, y)
+    c.arrow(ox + 2.48, y, ox + 2.48 + a, y)
+    _print_data(c, ox + 2.48 + a, y)
+    caption(ox + 1.24, y - 0.68, "(update_step >> data_generator)")
+    caption(ox + 1.24, y - 0.88, ".loop(n).call(data)")
     return c.done()

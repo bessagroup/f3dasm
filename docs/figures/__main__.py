@@ -9,7 +9,9 @@ Usage, from the repository root::
     python -m docs.figures --pdf DIR      # write print PDFs to DIR instead
 
 The print options (``--width``, ``--font``, ``--mono-font``,
-``--font-file``, ``--font-scale`` and ``--accent``) apply only to the PDFs.
+``--font-file``, ``--font-scale``, ``--accent``, ``--font-size`` and
+``--small-font-size``) apply only to the PDFs. ``--font-size`` turns on the
+print mode: fixed text sizes and a print layout at ``--width``.
 """
 
 from __future__ import annotations
@@ -24,7 +26,9 @@ from .style import (
     MONO,
     SVG_DIR,
     THEMES,
+    NoPrintLayout,
     PrintOptions,
+    print_registry,
     registry,
     render,
     render_pdf,
@@ -84,9 +88,28 @@ def main(argv: list[str] | None = None) -> int:
         metavar="COLOR",
         help="accent color, for example '#00a6d6' (default: amber)",
     )
+    pdf.add_argument(
+        "--font-size",
+        type=float,
+        metavar="PT",
+        help="print mode: size of the text in points, not scaled",
+    )
+    pdf.add_argument(
+        "--small-font-size",
+        type=float,
+        metavar="PT",
+        help="print mode: size of notes, code and small labels "
+        "(default: --font-size)",
+    )
     args = parser.parse_args(argv)
     if args.pdf and args.check:
         parser.error("--pdf and --check cannot be used together")
+    if args.small_font_size is not None and args.font_size is None:
+        parser.error("--small-font-size needs --font-size")
+    if args.font_size is not None and args.width is None:
+        parser.error("--font-size needs --width")
+    if args.font_size is not None and args.font_scale != 1.0:
+        parser.error("--font-scale cannot be used with --font-size")
 
     load_all()
     figures = registry()
@@ -143,12 +166,30 @@ def _write_pdfs(figures: dict, args: argparse.Namespace) -> int:
         width=args.width,
         font_scale=args.font_scale,
         accent=args.accent,
+        font_size=args.font_size,
+        small_font_size=args.small_font_size,
     )
+    layouts = print_registry()
     args.pdf.mkdir(parents=True, exist_ok=True)
+    failed: list[str] = []
     for fig_id, func in sorted(figures.items()):
-        data, smallest = render_pdf(func, options)
+        try:
+            data, smallest, problems = render_pdf(
+                func, options, layouts.get(fig_id)
+            )
+        except NoPrintLayout:
+            print(f"{fig_id:32s} skipped: no print layout")
+            failed.append(fig_id)
+            continue
         (args.pdf / f"{fig_id}.pdf").write_bytes(data)
         print(f"{fig_id:32s} smallest text {smallest:.1f} pt")
+        for problem in problems:
+            print(f"    {problem}")
+        if problems:
+            failed.append(fig_id)
+    if failed:
+        print(f"\nNot written or not clean: {', '.join(failed)}")
+        return 1
     return 0
 
 

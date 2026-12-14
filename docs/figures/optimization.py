@@ -18,6 +18,7 @@ from .style import (
     figure,
     finish,
     plot,
+    print_layout,
     stable,
 )
 
@@ -311,3 +312,73 @@ def tpe_vs_lbfgsb(t: Theme):
     ax.legend(loc="lower left", bbox_to_anchor=(0.0, 0.02))
     ax.grid(True, axis="y")
     return finish(fig)
+
+
+# =============================================================================
+# Print layouts: fixed text sizes at the print width (see style.print_layout)
+# =============================================================================
+
+
+@print_layout("ask-tell-cycle")
+def ask_tell_cycle_print(t: Theme, width: float):
+    c = Canvas(t, width, 2.45)
+    y = 0.95  # middle of the row
+    tw, rh, a = 0.88, 0.19, 0.17  # table width, row height, arrow length
+    uw, dw = 0.95, 1.16  # update_step and data_generator widths
+
+    # Before: k finished rows.
+    x = 0.02
+    _rows(c, x, y - 2 * rh, ["finished"] * 3, w=tw, rh=rh)
+    c.text(x + tw / 2, y - 2 * rh - 0.15, "data", mono=True, size=FS_SMALL)
+    x += tw
+    c.arrow(x, y, x + a, y)
+    x += a
+    ux = x + uw / 2
+    c.block(x, y - 0.22, uw, 0.44, "update_step", mono=True, size=FS_SMALL)
+    c.text(
+        ux,
+        y - 0.36,
+        "asks for one\ncandidate",
+        size=FS_SMALL,
+        muted=True,
+        va="top",
+    )
+    x += uw
+    c.arrow(x, y, x + a, y)
+    x += a
+    _rows(c, x, y - 3 * rh, ["finished"] * 3 + ["open"], w=tw, rh=rh)
+    c.text(
+        x + tw / 2,
+        y - 3 * rh - 0.15,
+        "one new open row",
+        size=FS_SMALL,
+        accent=True,
+    )
+    x += tw
+    c.arrow(x, y, x + a, y)
+    x += a
+    c.block(x, y - 0.22, dw, 0.44, "data_generator", mono=True, size=FS_SMALL)
+    c.text(
+        x + dw / 2,
+        y - 0.36,
+        "evaluates the\nopen row",
+        size=FS_SMALL,
+        muted=True,
+        va="top",
+    )
+    x += dw
+    end = width - 0.3
+    c.arrow(x, y, end, y)
+    c.text(end + 0.15, y, "+1\nrow", size=FS_SMALL)
+    # The loop.
+    lx = (x + end) / 2
+    c.line([(lx, y), (lx, 2.1), (ux, 2.1), (ux, y + 0.22)], accent=True)
+    c.text(
+        (lx + ux) / 2,
+        2.25,
+        ".loop(n): repeat n times",
+        mono=True,
+        size=FS_SMALL,
+        accent=True,
+    )
+    return c.done()

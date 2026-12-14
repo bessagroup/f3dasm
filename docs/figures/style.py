@@ -13,6 +13,7 @@ The rules for the shapes, colors and line styles are in
 from __future__ import annotations
 
 import colorsys
+import contextlib
 import io
 import weakref
 from collections.abc import Callable, Iterable, Sequence
@@ -243,6 +244,13 @@ class PrintOptions:
     included. ``None`` keeps the width of the documentation figure.
     ``font_scale`` multiplies every font size after that. ``accent``
     replaces the amber accent (see :func:`with_accent`).
+
+    ``font_size`` turns on the print mode. In the print mode, the text sizes
+    are fixed in points and are not scaled: text that is ``FS`` or larger in
+    the documentation figure gets ``font_size``, and smaller text gets
+    ``small_font_size``. A diagram is drawn by its print layout (see
+    :func:`print_layout`) at ``width``, not scaled. A plot gets a new layout
+    at ``width``. ``font_scale`` does not apply in the print mode.
     """
 
     font: str = FONT
@@ -250,6 +258,16 @@ class PrintOptions:
     width: float | None = None
     font_scale: float = 1.0
     accent: str | None = None
+    font_size: float | None = None
+    small_font_size: float | None = None
+
+    @property
+    def text_sizes(self) -> tuple[float, float] | None:
+        """``(primary, secondary)`` in the print mode, else ``None``."""
+        if self.font_size is None:
+            return None
+        small = self.small_font_size
+        return self.font_size, self.font_size if small is None else small
 
 
 # =============================================================================
@@ -278,6 +296,61 @@ def registry() -> dict[str, FigureFunction]:
     return dict(_REGISTRY)
 
 
+PrintFunction = Callable[[Theme, float], Figure]
+
+_PRINT_REGISTRY: dict[str, PrintFunction] = {}
+
+
+def print_layout(fig_id: str) -> Callable[[PrintFunction], PrintFunction]:
+    """Register the print layout of the diagram ``fig_id``.
+
+    The decorated function takes a :class:`Theme` and the width in inches,
+    and returns a diagram of that width. It draws for the print mode (see
+    :class:`PrintOptions`): its text has the fixed sizes of
+    :func:`text_size`, so that the layout must leave room for 10 pt text in
+    a narrow figure. The documentation figure does not use it.
+    """
+
+    def decorator(func: PrintFunction) -> PrintFunction:
+        if fig_id in _PRINT_REGISTRY:
+            raise ValueError(f"Print layout {fig_id!r} is registered twice")
+        _PRINT_REGISTRY[fig_id] = func
+        return func
+
+    return decorator
+
+
+def print_registry() -> dict[str, PrintFunction]:
+    """Return the registered print layouts, by figure id."""
+    return dict(_PRINT_REGISTRY)
+
+
+# The (primary, secondary) text sizes of the print mode, or None.
+_TEXT_SIZES: tuple[float, float] | None = None
+
+
+@contextlib.contextmanager
+def _fixed_text_sizes(sizes: tuple[float, float] | None):
+    global _TEXT_SIZES
+    old, _TEXT_SIZES = _TEXT_SIZES, sizes
+    try:
+        yield
+    finally:
+        _TEXT_SIZES = old
+
+
+def text_size(size: float) -> float:
+    """Return the size at which text of ``size`` points is drawn.
+
+    Outside the print mode this is ``size``. In the print mode, ``FS`` and
+    larger give the primary size and smaller sizes the secondary size.
+    """
+    if _TEXT_SIZES is None:
+        return size
+    primary, secondary = _TEXT_SIZES
+    return primary if size >= FS else secondary
+
+
 def render(func: FigureFunction, theme: Theme) -> bytes:
     """Draw one figure in one theme and return the SVG bytes."""
     with plt.rc_context({**BASE_RC, **theme.rc()}):
@@ -294,15 +367,29 @@ def render(func: FigureFunction, theme: Theme) -> bytes:
     return buffer.getvalue()
 
 
+class NoPrintLayout(Exception):
+    """A diagram has no print layout, so the print mode cannot draw it."""
+
+
 def render_pdf(
-    func: FigureFunction, options: PrintOptions = PrintOptions()
-) -> tuple[bytes, float]:
+    func: FigureFunction,
+    options: PrintOptions = PrintOptions(),
+    print_func: PrintFunction | None = None,
+) -> tuple[bytes, float, list[str]]:
     """Draw one figure for print and return the PDF bytes.
 
     The PDF uses the light theme. The fonts are embedded as TrueType, so
     that the text stays text. Also returns the smallest font size in the
     PDF, in points: the size of that text when the PDF prints at 100 %.
+
+    In the print mode (``options.font_size``), ``print_func`` draws a
+    diagram; a diagram without one raises :class:`NoPrintLayout`. The third
+    value lists the text that leaves the figure or overlaps other text. It
+    is empty outside the print mode.
     """
+    sizes = options.text_sizes
+    if sizes is not None:
+        return _render_print(func, options, print_func, sizes)
     theme = LIGHT
     if options.accent is not None:
         theme = with_accent(LIGHT, options.accent)
@@ -338,7 +425,82 @@ def render_pdf(
             metadata={"CreationDate": None, "Creator": None, "Producer": None},
         )
         plt.close(fig)
-    return buffer.getvalue(), smallest
+    return buffer.getvalue(), smallest, []
+
+
+def _render_print(
+    func: FigureFunction,
+    options: PrintOptions,
+    print_func: PrintFunction | None,
+    sizes: tuple[float, float],
+) -> tuple[bytes, float, list[str]]:
+    """Draw one figure in the print mode. See :func:`render_pdf`."""
+    if options.width is None:
+        raise ValueError("the print mode needs a width")
+    theme = LIGHT
+    if options.accent is not None:
+        theme = with_accent(LIGHT, options.accent)
+    rc = {
+        **BASE_RC,
+        **theme.rc(),
+        **font_rc(options.font, options.mono),
+        "pdf.fonttype": 42,
+    }
+    with plt.rc_context(rc), _fixed_text_sizes(sizes):
+        if print_func is not None:
+            fig = print_func(theme, options.width)
+            pads = None
+        else:
+            fig = func(theme)
+            pads = _LAYOUTS.get(fig)
+            if pads is None:
+                plt.close(fig)
+                raise NoPrintLayout
+        texts = [t for t in fig.findobj(Text) if t.get_text().strip()]
+        for t in texts:
+            t.set_fontsize(text_size(t.get_fontsize()))
+        if pads is not None:
+            # A plot gets a new layout at the width, with the fixed sizes.
+            w, h = fig.get_size_inches()
+            if w > options.width:
+                fig.set_size_inches(options.width, h * options.width / w)
+            fig.tight_layout(**pads)
+        problems = _text_problems(fig, texts)
+        smallest = min((t.get_fontsize() for t in texts), default=0.0)
+        buffer = io.BytesIO()
+        fig.savefig(
+            buffer,
+            format="pdf",
+            transparent=True,
+            metadata={"CreationDate": None, "Creator": None, "Producer": None},
+        )
+        plt.close(fig)
+    return buffer.getvalue(), smallest, problems
+
+
+def _text_problems(fig: Figure, texts: list[Text]) -> list[str]:
+    """List the text that leaves ``fig`` or overlaps other text."""
+    renderer = fig.canvas.get_renderer()
+    page = fig.bbox
+    boxes = [(t, t.get_window_extent(renderer)) for t in texts]
+    problems = []
+    for t, box in boxes:
+        inside = (
+            box.x0 >= page.x0 - 0.5
+            and box.y0 >= page.y0 - 0.5
+            and box.x1 <= page.x1 + 0.5
+            and box.y1 <= page.y1 + 0.5
+        )
+        if not inside:
+            problems.append(f"text leaves the figure: {t.get_text()!r}")
+    for i, (a, box_a) in enumerate(boxes):
+        for b, box_b in boxes[i + 1 :]:
+            # Shrink by one pixel: text that only touches does not count.
+            if box_a.padded(-1).overlaps(box_b.padded(-1)):
+                problems.append(
+                    f"text overlaps: {a.get_text()!r} and {b.get_text()!r}"
+                )
+    return problems
 
 
 def _scale_artists(fig: Figure, scale: float) -> None:
@@ -495,7 +657,7 @@ class Canvas:
             x,
             y,
             s,
-            fontsize=size,
+            fontsize=text_size(size),
             color=color,
             family="monospace" if mono else "sans-serif",
             ha=ha,
@@ -505,6 +667,40 @@ class Canvas:
             rotation=rotation,
             linespacing=1.3,
         )
+
+    def measure(
+        self,
+        s: str,
+        size: float = FS,
+        mono: bool = False,
+        weight: str = "normal",
+    ) -> tuple[float, float]:
+        """Return the ``(width, height)`` of text ``s`` in inches."""
+        t = self.ax.text(
+            0,
+            0,
+            s,
+            fontsize=text_size(size),
+            family="monospace" if mono else "sans-serif",
+            weight=weight,
+            linespacing=1.3,
+        )
+        box = t.get_window_extent(self.fig.canvas.get_renderer())
+        t.remove()
+        return box.width / self.fig.dpi, box.height / self.fig.dpi
+
+    def fit_x(
+        self,
+        x: float,
+        s: str,
+        size: float = FS,
+        mono: bool = False,
+        weight: str = "normal",
+        margin: float = 0.02,
+    ) -> float:
+        """Return ``x`` moved so that text ``s`` centered on it stays inside."""
+        half = self.measure(s, size, mono, weight)[0] / 2
+        return min(max(x, half + margin), self.width - half - margin)
 
     # -- basic shapes ---------------------------------------------------------
 
