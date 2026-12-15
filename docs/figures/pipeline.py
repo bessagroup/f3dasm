@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .style import FS_SMALL, LW_THIN, Canvas, Theme, figure, print_layout
+from .style import FS, FS_SMALL, LW_THIN, Canvas, Theme, figure, print_layout
 
 
 @figure("pipeline-directory")
@@ -380,5 +380,99 @@ def slurm_orchestrator_print(t: Theme, width: float):
         "itself to start after that step ends.",
         size=FS_SMALL,
         muted=True,
+    )
+    return c.done()
+
+
+# The task bars of waves-vs-refill, as (slot, start, end, kind).
+# Waves: 4 tasks per wave; task 1 of wave 1 hangs until its time limit.
+_WAVES = [
+    (0, 0, 3, "w"),
+    (1, 0, 13, "hung"),
+    (2, 0, 2.5, "w"),
+    (3, 0, 3.5, "w"),
+    (0, 13, 16, "wave2"),
+    (1, 13, 15.5, "wave2"),
+    (2, 13, 16.5, "wave2"),
+    (3, 13, 15, "wave2"),
+]
+# Refill: polls keep 4 tasks live; the hung task holds one slot.
+_REFILL = [
+    (0, 0, 3, "w"),
+    (1, 0, 13, "hung"),
+    (2, 0, 2.5, "w"),
+    (3, 0, 3.5, "w"),
+    (2, 4, 6.5, "w"),
+    (0, 4, 7, "w"),
+    (3, 4, 6, "w"),
+    (3, 8, 10.5, "w"),
+]
+
+
+def _timeline_print(c, x0, axis, scale, tasks, label, note, polls=()):
+    """Draw one timeline of waves-vs-refill for print, above ``axis``."""
+    t_end = 17.0
+    pitch, bh = 0.22, 0.18
+    for slot, start, end, kind in tasks:
+        y = axis + 0.12 + (3 - slot) * pitch
+        accent = kind == "hung"
+        x, w = x0 + start * scale, (end - start) * scale - 0.03
+        c.rect(
+            x,
+            y,
+            w,
+            bh,
+            fill="faint" if kind == "wave2" else "fill",
+            accent=accent,
+            lw=LW_THIN,
+        )
+        if accent:
+            c.text(x + 0.08, y + bh / 2, "hung task", size=FS_SMALL, ha="left")
+        if slot == 0 and start in (0, 13) and kind != "hung":
+            if label.endswith('"waves"'):
+                name = "wave 1" if start == 0 else "wave 2"
+                c.text(x + w / 2, y + bh / 2, name, size=FS_SMALL)
+    top = axis + 0.12 + 3 * pitch + bh
+    c.text(x0, top + 0.17, label, size=FS, mono=True, ha="left")
+    # Time axis, with the polls of the orchestrator as ticks.
+    axis_end = x0 + t_end * scale
+    c.arrow(x0, axis, axis_end, axis, lw=0.6, color=c.t.muted)
+    c.text(axis_end + 0.05, axis, "time", size=FS_SMALL, muted=True, ha="left")
+    for p in polls:
+        px = x0 + p * scale
+        c.line(
+            [(px, axis - 0.07), (px, axis + 0.07)],
+            head=False,
+            lw=LW_THIN,
+            color=c.t.muted,
+        )
+    if polls:
+        c.text(x0 - 0.08, axis, "polls", size=FS_SMALL, muted=True, ha="right")
+    c.text(x0, axis - 0.22, note, size=FS_SMALL, muted=True, ha="left")
+
+
+@print_layout("waves-vs-refill")
+def waves_vs_refill_print(t: Theme, width: float):
+    c = Canvas(t, width, 3.3)
+    x0 = 0.5
+    scale = (width - x0 - 0.42) / 17.0  # inches per time unit
+    _timeline_print(
+        c,
+        x0,
+        2.0,
+        scale,
+        _WAVES,
+        'submission="waves"',
+        "Three slots stay idle until the hung task ends.",
+    )
+    _timeline_print(
+        c,
+        x0,
+        0.38,
+        scale,
+        _REFILL,
+        'submission="refill"',
+        "Each poll fills the free slots, so the other experiments finish.",
+        polls=(0, 4, 8, 12, 16),
     )
     return c.done()
