@@ -48,6 +48,7 @@ A shrunk diagram has small text: a diagram of 7.2 in at 5 in has notes of 5 pt. 
 - `--font-size PT` is the primary size: box titles, labels and other text that is `FS` or larger in the documentation figure.
 - `--small-font-size PT` is the secondary size: notes, code and small labels, which are smaller than `FS`. The default is `--font-size`.
 - `--width IN` is necessary. A plot gets a new layout at this width. A diagram is drawn by its print layout at this width.
+- `--margin IN` trims the empty space above and below a diagram. The PDF keeps `IN` inches between the drawing and its top and bottom edges, so that all diagrams have the same band. The width does not change. A plot keeps its layout.
 
 A print layout is a second function for a diagram, registered with `@print_layout("<id>")` in the module of the page. It takes the theme and the width in inches, and it draws the diagram for that width with the fixed sizes. Use the `FS` and `FS_SMALL` roles of `style.py`: the print mode turns them into the two sizes. `Canvas.measure()` and `Canvas.fit_x()` give the width of a text, so that a layout can make room for it. A print layout can use more height, fewer words or a different arrangement than the documentation figure. It does not change the SVGs.
 
@@ -56,7 +57,7 @@ The print mode skips a diagram that has no print layout. For each figure, it als
 ```bash
 python -m docs.figures --pdf ../thesis/figures/f3dasm --width 5.0197 \
     --font Erewhon --font-file fonts/*.ttf \
-    --font-size 10 --small-font-size 9 \
+    --font-size 10 --small-font-size 9 --margin 0.05 \
     --only data-driven-process block-composition
 ```
 

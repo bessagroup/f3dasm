@@ -9,9 +9,10 @@ Usage, from the repository root::
     python -m docs.figures --pdf DIR      # write print PDFs to DIR instead
 
 The print options (``--width``, ``--font``, ``--mono-font``,
-``--font-file``, ``--font-scale``, ``--accent``, ``--font-size`` and
-``--small-font-size``) apply only to the PDFs. ``--font-size`` turns on the
-print mode: fixed text sizes and a print layout at ``--width``.
+``--font-file``, ``--font-scale``, ``--accent``, ``--font-size``,
+``--small-font-size`` and ``--margin``) apply only to the PDFs.
+``--font-size`` turns on the print mode: fixed text sizes and a print
+layout at ``--width``.
 """
 
 from __future__ import annotations
@@ -101,6 +102,13 @@ def main(argv: list[str] | None = None) -> int:
         help="print mode: size of notes, code and small labels "
         "(default: --font-size)",
     )
+    pdf.add_argument(
+        "--margin",
+        type=float,
+        metavar="IN",
+        help="print mode: empty space above and below a diagram, in inches "
+        "(default: the height of the print layout)",
+    )
     args = parser.parse_args(argv)
     if args.pdf and args.check:
         parser.error("--pdf and --check cannot be used together")
@@ -108,6 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--small-font-size needs --font-size")
     if args.font_size is not None and args.width is None:
         parser.error("--font-size needs --width")
+    if args.margin is not None and args.font_size is None:
+        parser.error("--margin needs --font-size")
     if args.font_size is not None and args.font_scale != 1.0:
         parser.error("--font-scale cannot be used with --font-size")
 
@@ -168,6 +178,7 @@ def _write_pdfs(figures: dict, args: argparse.Namespace) -> int:
         accent=args.accent,
         font_size=args.font_size,
         small_font_size=args.small_font_size,
+        margin=args.margin,
     )
     layouts = print_registry()
     args.pdf.mkdir(parents=True, exist_ok=True)

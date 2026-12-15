@@ -251,6 +251,11 @@ class PrintOptions:
     ``small_font_size``. A diagram is drawn by its print layout (see
     :func:`print_layout`) at ``width``, not scaled. A plot gets a new layout
     at ``width``. ``font_scale`` does not apply in the print mode.
+
+    ``margin`` trims the empty space above and below a diagram in the print
+    mode: the PDF keeps ``margin`` inches between the drawing and its top
+    and bottom edges. The width does not change. ``None`` keeps the height
+    of the print layout.
     """
 
     font: str = FONT
@@ -260,6 +265,7 @@ class PrintOptions:
     accent: str | None = None
     font_size: float | None = None
     small_font_size: float | None = None
+    margin: float | None = None
 
     @property
     def text_sizes(self) -> tuple[float, float] | None:
@@ -465,6 +471,8 @@ def _render_print(
             if w > options.width:
                 fig.set_size_inches(options.width, h * options.width / w)
             fig.tight_layout(**pads)
+        if pads is None and options.margin is not None:
+            _trim_height(fig, options.margin)
         problems = _text_problems(fig, texts)
         smallest = min((t.get_fontsize() for t in texts), default=0.0)
         buffer = io.BytesIO()
@@ -476,6 +484,43 @@ def _render_print(
         )
         plt.close(fig)
     return buffer.getvalue(), smallest, problems
+
+
+# The resolution at which _trim_height looks for the drawing.
+_TRIM_DPI = 600
+
+
+def _trim_height(fig: Figure, margin: float) -> None:
+    """Keep ``margin`` inches above and below the drawing of a diagram.
+
+    The drawing is every pixel that is not transparent at
+    :data:`_TRIM_DPI`. The figure gets a new height, and its axes a new
+    y range, so that the scale of the drawing does not change. A figure
+    that is not one axes over the whole figure, as a :class:`Canvas` is,
+    keeps its height.
+    """
+    if len(fig.axes) != 1:
+        return
+    ax = fig.axes[0]
+    if tuple(ax.get_position(original=True).bounds) != (0, 0, 1, 1):
+        return
+    dpi = fig.dpi
+    fig.set_dpi(_TRIM_DPI)
+    fig.canvas.draw()
+    alpha = np.asarray(fig.canvas.buffer_rgba())[..., 3]
+    fig.set_dpi(dpi)
+    rows = np.nonzero(alpha.max(axis=1))[0]
+    if not len(rows):
+        return
+    w, h = fig.get_size_inches()
+    top = h - rows[0] / _TRIM_DPI  # inches from the bottom edge
+    bottom = h - (rows[-1] + 1) / _TRIM_DPI
+    y0, y1 = ax.get_ylim()
+    per_inch = (y1 - y0) / h
+    lo = y0 + (bottom - margin) * per_inch
+    hi = y0 + (top + margin) * per_inch
+    ax.set_ylim(lo, hi)
+    fig.set_size_inches(w, (hi - lo) / per_inch)
 
 
 def _text_problems(fig: Figure, texts: list[Text]) -> list[str]:
