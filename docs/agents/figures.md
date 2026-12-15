@@ -87,12 +87,14 @@ Each core object has one shape on every page:
 | `Block` | a rounded box with an input and an output arrow | `block()` |
 | `Pipeline` | a chain of steps: square boxes with a thick left edge | `step()` |
 
+`domain()` draws sample dots with `points=DOMAIN_POINTS`, so that every Domain icon looks the same. `stages()` draws a whole study as one row of steps between two `data_icon()`s: each step has the name of a stage and, below it, the method of the study.
+
 One line style has one meaning on every page:
 
 | Line | Meaning |
 |---|---|
 | solid line with a head | `ExperimentData` moves along it (`kind="flow"`) |
-| dashed line with a head | a call, a job submission or a one-time step, with no data (`kind="control"`) |
+| dashed line with a head | a call, a job submission or a one-time step, with no data (`kind="control"`). The head is solid. |
 | dotted line without a head | a relation such as "defines", "contains" or "maps to" (`kind="relation"`) |
 
 Other rules:

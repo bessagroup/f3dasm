@@ -125,6 +125,16 @@ z
 " clip-path="url(#p7408cecefa)" style="fill: #424242; stroke-dasharray: 4.8,3; stroke-dashoffset: 0; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_13">
+    <path d="M 162 64.44 
+L 162 63.458359 
+" clip-path="url(#p7408cecefa)" style="fill: none; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
+    <path d="M 163.8 59.858359 
+L 162 63.458359 
+L 160.2 59.858359 
+z
+" clip-path="url(#p7408cecefa)" style="fill: #424242; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
     <path d="M 320.4 32.4 
 L 320.4 63.458359 
 " clip-path="url(#p7408cecefa)" style="fill: none; stroke-dasharray: 4.8,3; stroke-dashoffset: 0; stroke: #ffb300; stroke-width: 1.2; stroke-linejoin: miter"/>
@@ -133,6 +143,16 @@ L 320.4 63.458359
 L 318.6 59.858359 
 z
 " clip-path="url(#p7408cecefa)" style="fill: #ffb300; stroke-dasharray: 4.8,3; stroke-dashoffset: 0; stroke: #ffb300; stroke-width: 1.2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 320.4 64.44 
+L 320.4 63.458359 
+" clip-path="url(#p7408cecefa)" style="fill: none; stroke: #ffb300; stroke-width: 1.2; stroke-linejoin: miter"/>
+    <path d="M 322.2 59.858359 
+L 320.4 63.458359 
+L 318.6 59.858359 
+z
+" clip-path="url(#p7408cecefa)" style="fill: #ffb300; stroke: #ffb300; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
     <!-- (sampler &gt;&gt; data_generator).call(data, n_samples=10) -->

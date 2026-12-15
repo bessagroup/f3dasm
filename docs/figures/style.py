@@ -593,13 +593,24 @@ def best_so_far(values: Iterable[float]) -> list[float]:
 # Line kinds. One line style has one meaning on every page:
 #   flow      solid line, filled head: ExperimentData moves along it.
 #   control   dashed line, filled head: a call, a job submission or a
-#             one-time step. No data moves along it.
+#             one-time step. No data moves along it. The head is solid
+#             (see Canvas._solid_head).
 #   relation  dotted line, no head: "defines", "contains", "maps to".
 LINE_KINDS = {
     "flow": {"linestyle": "-", "head": True},
     "control": {"linestyle": (0, (4, 2.5)), "head": True},
     "relation": {"linestyle": (0, (1, 2)), "head": False},
 }
+
+
+# The sample positions in the Domain icon, in [0, 1]^2 (see Canvas.domain).
+DOMAIN_POINTS = (
+    (0.15, 0.6),
+    (0.35, 0.2),
+    (0.55, 0.85),
+    (0.75, 0.45),
+    (0.9, 0.1),
+)
 
 
 class Canvas:
@@ -645,6 +656,7 @@ class Canvas:
         muted: bool = False,
         accent: bool = False,
         rotation: float = 0,
+        linespacing: float = 1.3,
     ) -> None:
         """Write text. ``mono`` is for code, ``muted`` for side notes."""
         if color is None:
@@ -665,7 +677,7 @@ class Canvas:
             weight=weight,
             style=style,
             rotation=rotation,
-            linespacing=1.3,
+            linespacing=linespacing,
         )
 
     def measure(
@@ -821,6 +833,44 @@ class Canvas:
                 zorder=zorder,
             )
         )
+        if head and spec["linestyle"] != "-":
+            ends = [(points[-2], points[-1])]
+            if both:
+                ends.append((points[1], points[0]))
+            for before, tip in ends:
+                self._solid_head(before, tip, c, lw, zorder)
+
+    def _solid_head(
+        self,
+        before: tuple[float, float],
+        tip: tuple[float, float],
+        color: str,
+        lw: float,
+        zorder: float,
+    ) -> None:
+        """Draw a solid head at ``tip``, pointing away from ``before``.
+
+        Matplotlib draws the head of a dashed line with the dash pattern of
+        the line, so the head gets notches. This head, drawn on top, covers
+        it. Its stem is too short to see.
+        """
+        d = np.subtract(tip, before)
+        d = d / np.hypot(*d)
+        stem = 0.005  # inches
+        start = (tip[0] - d[0] * stem, tip[1] - d[1] * stem)
+        self.ax.add_patch(
+            FancyArrowPatch(
+                path=MplPath([start, tip], [MplPath.MOVETO, MplPath.LINETO]),
+                arrowstyle="-|>",
+                mutation_scale=9,
+                color=color,
+                lw=lw,
+                linestyle="-",
+                joinstyle="miter",
+                capstyle="butt",
+                zorder=zorder,
+            )
+        )
 
     def arrow(
         self,
@@ -847,6 +897,7 @@ class Canvas:
     ) -> None:
         """Draw a curved arrow (an arc) between two points."""
         spec = LINE_KINDS[kind]
+        color = self.t.accent if accent else self.t.line
         self.ax.add_patch(
             FancyArrowPatch(
                 (x0, y0),
@@ -854,7 +905,7 @@ class Canvas:
                 connectionstyle=f"arc3,rad={rad}",
                 arrowstyle="-|>" if spec["head"] else "-",
                 mutation_scale=9,
-                color=self.t.accent if accent else self.t.line,
+                color=color,
                 lw=lw,
                 linestyle=spec["linestyle"],
                 shrinkA=0,
@@ -862,6 +913,14 @@ class Canvas:
                 zorder=2,
             )
         )
+        if spec["head"] and spec["linestyle"] != "-":
+            # The arc is a quadratic Bezier curve: its end tangent points
+            # from the control point to the end (see matplotlib Arc3).
+            ctrl = (
+                (x0 + x1) / 2 + rad * (y1 - y0),
+                (y0 + y1) / 2 - rad * (x1 - x0),
+            )
+            self._solid_head(ctrl, (x1, y1), color, lw, 2)
 
     def bracket(
         self,
@@ -972,7 +1031,8 @@ class Canvas:
     ) -> None:
         """Domain: a square box with two axes inside.
 
-        ``points`` are optional sample positions in [0, 1]^2.
+        ``points`` are optional sample positions in [0, 1]^2. In a small
+        icon the dots get smaller, so that they do not touch.
         """
         self.rect(x, y, w, h, accent=accent)
         m = 0.14 * min(w, h)
@@ -984,11 +1044,12 @@ class Canvas:
             lw=LW_THIN,
             color=self.t.muted,
         )
+        r = min(0.025, 0.045 * min(w, h))
         for px, py in points:
             self.dot(
-                ax0 + px * (ax1 - ax0) * 0.92 + 0.03,
-                ay0 + py * (ay1 - ay0) * 0.92 + 0.03,
-                r=0.025,
+                ax0 + px * (ax1 - ax0) * 0.92 + 1.2 * r,
+                ay0 + py * (ay1 - ay0) * 0.92 + 1.2 * r,
+                r=r,
                 accent=accent,
             )
         if label:
@@ -1002,7 +1063,7 @@ class Canvas:
         in_cols: Sequence[str] = ("x0", "x1"),
         out_cols: Sequence[str] = ("y",),
         status: bool = True,
-        col_w: float = 0.42,
+        col_w: float | Sequence[float] = 0.42,
         status_w: float = 0.86,
         row_h: float = 0.2,
         cells: Sequence[Sequence[str]] | None = None,
@@ -1015,10 +1076,19 @@ class Canvas:
         """ExperimentData: a table with input, output and status columns.
 
         ``(x, y)`` is the bottom left corner. Returns ``(width, height)``.
+        ``col_w`` is the width of each input and output column, or a list
+        with one width per column.
         A ``cells`` row lists the text of each column, status included.
+        The text of a row shares one baseline (``va="center_baseline"``), so
+        that a name with a descender, such as ``y``, sits as high as ``x0``.
         """
         cols = list(in_cols) + list(out_cols)
-        widths = [col_w] * len(cols)
+        if isinstance(col_w, (int, float)):
+            widths = [float(col_w)] * len(cols)
+        else:
+            widths = [float(w) for w in col_w]
+            if len(widths) != len(cols):
+                raise ValueError("col_w needs one width per column")
         if status:
             cols.append("job_status")
             widths.append(status_w)
@@ -1047,9 +1117,9 @@ class Canvas:
         # Rules between the input, output and status groups.
         n_in = len(in_cols)
         n_out = len(out_cols)
-        seps = [idx_w, idx_w + col_w * n_in]
+        seps = [idx_w, idx_w + sum(widths[:n_in])]
         if status:
-            seps.append(idx_w + col_w * (n_in + n_out))
+            seps.append(idx_w + sum(widths[: n_in + n_out]))
         for s in seps:
             if 0 < s < total_w:
                 self.line(
@@ -1062,14 +1132,27 @@ class Canvas:
         cx = x + idx_w
         hy = y + total_h - row_h / 2
         for name, w in zip(cols, widths, strict=True):
-            self.text(cx + w / 2, hy, name, size=size, mono=True)
+            self.text(
+                cx + w / 2,
+                hy,
+                name,
+                size=size,
+                mono=True,
+                va="center_baseline",
+            )
             cx += w
         # Rows.
         for r in range(n_rows):
             ry = y + total_h - row_h * (r + 1.5)
             if index:
                 self.text(
-                    x + idx_w / 2, ry, str(r), size=size, muted=True, mono=True
+                    x + idx_w / 2,
+                    ry,
+                    str(r),
+                    size=size,
+                    muted=True,
+                    mono=True,
+                    va="center_baseline",
                 )
             if r < n_rows - 1:
                 self.line(
@@ -1084,7 +1167,14 @@ class Canvas:
             if cells is not None and r < len(cells):
                 cx = x + idx_w
                 for value, w in zip(cells[r], widths, strict=False):
-                    self.text(cx + w / 2, ry, value, size=size, mono=True)
+                    self.text(
+                        cx + w / 2,
+                        ry,
+                        value,
+                        size=size,
+                        mono=True,
+                        va="center_baseline",
+                    )
                     cx += w
         if label:
             self.text(x + total_w / 2, y - 0.16, label, size=FS_SMALL)
@@ -1233,6 +1323,81 @@ class Canvas:
                 mono=mono,
                 size=FS_SMALL,
                 accent=accent,
+            )
+
+    def stages(
+        self,
+        stages: Sequence[tuple[str, str]],
+        x0: float = 0.02,
+        x1: float | None = None,
+        arrow: float = 0.13,
+        icon: tuple[float, float] = (0.3, 0.26),
+        pad: float = 0.08,
+    ) -> None:
+        """Draw a study as one row of blocks, one per stage.
+
+        Each stage is ``(name, method)``: the name of the stage on top and
+        the method of the study below it, as notes. Use ``\\n`` to break a
+        long name or method. An ExperimentData icon starts and ends the row,
+        and flow arrows join everything. The row spans ``x0`` to ``x1``
+        (default: the right edge less ``x0``), in the middle of the canvas.
+        The blocks get the height that their text needs.
+        """
+        if x1 is None:
+            x1 = self.width - x0
+        name_pitch = self._pitch(FS)
+        note_pitch = self._pitch(FS_SMALL)
+        n_name = max(name.count("\n") + 1 for name, _ in stages)
+        n_note = max(method.count("\n") + 1 for _, method in stages)
+        h = 2 * pad + (n_name + n_note + 0.2) * max(name_pitch, note_pitch)
+        y = self.height / 2
+        iw, ih = icon
+        n = len(stages)
+        bw = (x1 - x0 - 2 * iw - (n + 1) * arrow) / n
+        self.data_icon(x0, y - ih / 2, iw, ih, rows=2)
+        x = x0 + iw
+        top = y + h / 2 - pad
+        for name, method in stages:
+            self.arrow(x, y, x + arrow, y)
+            x += arrow
+            self.step(x, y - h / 2, bw, h, "", mono=False)
+            cx = x + bw / 2 + 0.03
+            self._lines(cx, top, name, FS, name_pitch)
+            note_top = top - (n_name + 0.2) * name_pitch
+            self._lines(cx, note_top, method, FS_SMALL, note_pitch, muted=True)
+            x += bw
+        self.arrow(x, y, x + arrow, y)
+        self.data_icon(x + arrow, y - ih / 2, iw, ih, rows=2)
+
+    @staticmethod
+    def _pitch(size: float) -> float:
+        """Return the distance between two lines of text, in inches."""
+        return 1.25 * text_size(size) / 72
+
+    def _lines(
+        self,
+        x: float,
+        top: float,
+        s: str,
+        size: float,
+        pitch: float,
+        muted: bool = False,
+    ) -> None:
+        """Write the lines of ``s`` centered on ``x``, from ``top`` down.
+
+        Each line is a text of its own on a fixed baseline, ``pitch``
+        apart: matplotlib spaces the lines of one text by their letters, so
+        two blocks of text would not line up.
+        """
+        for i, line in enumerate(s.split("\n")):
+            self.text(
+                x,
+                top - (0.8 + i) * pitch,
+                line,
+                size=size,
+                muted=muted,
+                va="baseline",
+                linespacing=1.0,
             )
 
     def done(self) -> Figure:

@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from matplotlib.patches import FancyBboxPatch
 
-from .style import FS, FS_SMALL, LW, Canvas, Theme, figure, print_layout
+from .style import (
+    DOMAIN_POINTS,
+    FS,
+    FS_SMALL,
+    LW,
+    Canvas,
+    Theme,
+    figure,
+    print_layout,
+)
 
 
 @figure("experimentdata-anatomy")
@@ -15,7 +24,7 @@ def experimentdata_anatomy(t: Theme):
     c.text(0.8, 2.44, "ExperimentData", size=FS, weight="bold", ha="left")
 
     # domain
-    c.domain(0.55, 0.85, 0.95, 0.95, label=None)
+    c.domain(0.55, 0.85, 0.95, 0.95, label=None, points=DOMAIN_POINTS)
     c.text(1.02, 0.55, "domain", mono=True, size=FS_SMALL)
 
     # data: dict of ExperimentSample objects.
@@ -138,7 +147,7 @@ def job_status_lifecycle(t: Theme):
     ):
         c.line([(x0, 0.5), (tx, ty)], kind="control", accent=True)
     c.text(
-        0.2,
+        4.45,
         0.31,
         "mark() overrides\nthe status",
         size=FS_SMALL - 1,
@@ -212,7 +221,7 @@ def experimentdata_anatomy_print(t: Theme, width: float):
     c.text(0.56, 2.445, "ExperimentData", weight="bold", ha="left")
 
     # domain and project_dir share the left column.
-    c.domain(0.2, 1.3, 0.6, 0.6, label=None)
+    c.domain(0.2, 1.3, 0.6, 0.6, label=None, points=DOMAIN_POINTS)
     c.text(0.5, 1.12, "domain", mono=True, size=FS_SMALL)
     c.folder(0.17, 0.48, 0.66, 0.38, "", fill="fill")
     c.text(0.5, 0.3, "project_dir", mono=True, size=FS_SMALL)
@@ -319,8 +328,9 @@ def job_status_lifecycle_print(t: Theme, width: float):
         (mx + mw - 0.1, xe - sw / 2 + 0.05, y - 0.6 - 0.1),
     ):
         c.line([(x0, 0.44), (tx, ty)], kind="control", accent=True)
+    # The note sits right of the box, at its height.
     c.text(
-        0.02,
+        mx + mw + 0.1,
         0.27,
         "mark() overrides\nthe status",
         size=FS_SMALL,

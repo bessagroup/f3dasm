@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from .style import FS, FS_SMALL, Canvas, Theme, figure, print_layout
-
-_PTS = [(0.15, 0.6), (0.35, 0.2), (0.55, 0.85), (0.75, 0.45), (0.9, 0.1)]
+from .style import (
+    DOMAIN_POINTS,
+    FS,
+    FS_SMALL,
+    Canvas,
+    Theme,
+    figure,
+    print_layout,
+)
 
 
 @figure("core-abstractions")
@@ -13,7 +19,7 @@ def core_abstractions(t: Theme):
     y = 0.95
 
     # Domain.
-    c.domain(0.3, y, 0.95, 0.95, label=None, points=_PTS)
+    c.domain(0.3, y, 0.95, 0.95, label=None, points=DOMAIN_POINTS)
     # ExperimentData.
     w, h = c.table(
         1.85,
@@ -35,7 +41,9 @@ def core_abstractions(t: Theme):
     # Pipeline.
     px = bx + 1.05 + 0.4
     for i in range(3):
-        c.step(px, y + 0.82 - i * 0.37, 1.1, 0.28, f"Step {i + 1}", mono=False)
+        c.step(
+            px, y + 0.82 - i * 0.37, 1.1, 0.28, f"Block {i + 1}", mono=False
+        )
         if i:
             c.line(
                 [
@@ -279,7 +287,7 @@ def core_abstractions_print(t: Theme, width: float):
     mid = y + th / 2
 
     # Domain.
-    c.domain(x, mid - dw / 2, dw, dw, label=None, points=_PTS)
+    c.domain(x, mid - dw / 2, dw, dw, label=None, points=DOMAIN_POINTS)
     dx = x + dw / 2
     # ExperimentData.
     tx = x + dw + gap
@@ -305,7 +313,7 @@ def core_abstractions_print(t: Theme, width: float):
     sh, pitch = 0.22, 0.3
     top = mid + pitch - sh / 2
     for i in range(3):
-        c.step(px, top - i * pitch, pw, sh, f"Step {i + 1}", mono=False)
+        c.step(px, top - i * pitch, pw, sh, f"Block {i + 1}", mono=False)
         if i:
             c.line(
                 [
