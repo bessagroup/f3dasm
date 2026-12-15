@@ -66,12 +66,36 @@ def test_block_arm_default_noop():
 # ======================= DataGenerator ABC =======================
 
 
-def test_datagenerator_execute_raises_not_implemented():
-    """DataGenerator.execute raises NotImplementedError by default."""
-    gen = DataGenerator()
-    sample = ExperimentSample(_input_data={"x0": 1.0})
-    with pytest.raises(NotImplementedError):
-        gen.execute(sample)
+def test_datagenerator_is_abstract():
+    """DataGenerator cannot be instantiated directly."""
+    with pytest.raises(TypeError):
+        DataGenerator()
+
+
+def test_datagenerator_subclass_must_implement_execute():
+    """A DataGenerator subclass without execute cannot be instantiated."""
+
+    class NoExecute(DataGenerator):
+        pass
+
+    with pytest.raises(TypeError, match="execute"):
+        NoExecute()
+
+
+def test_datagenerator_is_block():
+    """DataGenerator subclasses and decorated functions are Blocks."""
+
+    class MyGen(DataGenerator):
+        def execute(self, experiment_sample, **kwargs):
+            return experiment_sample
+
+    @datagenerator(output_names=["y"])
+    def f(x0):
+        return x0
+
+    assert issubclass(DataGenerator, Block)
+    assert isinstance(MyGen(), Block)
+    assert isinstance(f, Block)
 
 
 def test_datagenerator_subclass():
@@ -290,6 +314,67 @@ class TestBlockChaining:
         chained = ChainedBlock([Armable("a"), Armable("b")])
         chained.arm(data=ExperimentData())
         assert armed == ["a", "b"]
+
+
+# ======================= DataGenerator composition =======================
+
+
+def _open_data(n: int) -> ExperimentData:
+    domain = Domain()
+    domain.add_float("x0", low=0.0, high=1.0)
+    return ExperimentData(
+        input_data=[{"x0": float(i)} for i in range(n)], domain=domain
+    )
+
+
+@datagenerator(output_names=["y"])
+def _square(x0):
+    return x0**2
+
+
+class _AppendOne(Block):
+    def call(self, data, **kwargs):
+        return data + ExperimentData(
+            input_data=[{"x0": 10.0}], domain=data.domain
+        )
+
+
+class TestDataGeneratorComposition:
+    def test_datagenerator_rshift_block(self):
+        """A DataGenerator on the left of >> gives a ChainedBlock."""
+        chain = _square >> _AppendOne()
+        assert isinstance(chain, ChainedBlock)
+        result = chain.call(data=_open_data(2))
+        assert len(result) == 3
+        assert result.jobs.tolist() == ["FINISHED", "FINISHED", "OPEN"]
+
+    def test_block_rshift_datagenerator(self):
+        """A DataGenerator on the right of >> gives a ChainedBlock."""
+        chain = _AppendOne() >> _square
+        assert isinstance(chain, ChainedBlock)
+        result = chain.call(data=_open_data(2))
+        assert result.jobs.tolist() == ["FINISHED"] * 3
+
+    def test_datagenerator_rshift_chained_block(self):
+        """A DataGenerator flattens a ChainedBlock on its right."""
+        chain = _square >> (_AppendOne() >> _AppendOne())
+        assert isinstance(chain, ChainedBlock)
+        assert len(chain.blocks) == 3
+
+    def test_datagenerator_loop(self):
+        """DataGenerator.loop(n) gives a LoopBlock that runs n times."""
+        loop = (_AppendOne() >> _square).loop(2)
+        assert isinstance(loop, LoopBlock)
+        result = loop.call(data=_open_data(1))
+        assert len(result) == 3
+        assert result.jobs.tolist() == ["FINISHED"] * 3
+
+    def test_datagenerator_own_loop(self):
+        """A DataGenerator itself can be looped."""
+        loop = _square.loop(3)
+        assert isinstance(loop, LoopBlock)
+        result = loop.call(data=_open_data(2))
+        assert result.jobs.tolist() == ["FINISHED"] * 2
 
 
 # ======================= DataGenerator mode dispatch =======================
