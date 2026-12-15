@@ -266,14 +266,19 @@ class LoopBlock(Block):
 # =============================================================================
 
 
-class DataGenerator:
+class DataGenerator(Block):
     """Base class for generating output data for experiment samples.
 
+    A :class:`Block` that evaluates one :class:`ExperimentSample` at a time.
     Subclasses must implement the :meth:`execute` method, which receives a
     single :class:`ExperimentSample` and returns it after storing the computed
-    outputs.  The :meth:`call` method drives execution across a full
-    :class:`ExperimentData` object and supports several parallelisation
+    outputs. A subclass without :meth:`execute` cannot be instantiated and
+    raises ``TypeError``. The :meth:`call` method drives execution across a
+    full :class:`ExperimentData` object and supports several parallelisation
     backends (sequential, multiprocessing, cluster file-lock, MPI).
+
+    Because it is a :class:`Block`, a data generator composes with ``>>``
+    on either side and can be repeated with :meth:`~Block.loop`.
 
     Examples
     --------
