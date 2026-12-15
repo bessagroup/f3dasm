@@ -17,6 +17,7 @@ from .style import (
     figure,
     finish,
     plot,
+    print_layout,
 )
 
 
@@ -290,4 +291,27 @@ def block_vs_datagenerator(t: Theme):
             ha="left",
             style="italic",
         )
+    return c.done()
+
+
+# The four stages of the car study, as (stage, method).
+_CAR_STAGES = (
+    ("Design of\nexperiments", "random\nsampler"),
+    ("Data\ngeneration", "$y = zx + 0.1x^2$"),
+    ("Machine\nlearning", "linear\nregression"),
+    ("Optimization", "TPE"),
+)
+
+
+@figure("car-pipeline")
+def car_pipeline(t: Theme):
+    c = Canvas(t, 7.2, 1.3)
+    c.stages(_CAR_STAGES, x0=0.2, icon=(0.5, 0.42), arrow=0.25)
+    return c.done()
+
+
+@print_layout("car-pipeline")
+def car_pipeline_print(t: Theme, width: float):
+    c = Canvas(t, width, 1.1)
+    c.stages(_CAR_STAGES)
     return c.done()

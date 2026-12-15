@@ -8,6 +8,7 @@ import numpy as np
 
 from .index import trajectory_plot
 from .style import (
+    DOMAIN_POINTS,
     FS_SMALL,
     Canvas,
     Theme,
@@ -64,7 +65,7 @@ def quickstart_workflow(t: Theme):
         c.text(x, 2.3, f"{n}", size=FS_SMALL, muted=True)
         c.text(x, 0.42, s, size=FS_SMALL, mono=True)
 
-    c.domain(0.2, y - 0.4, 0.8, 0.8, label=None)
+    c.domain(0.2, y - 0.4, 0.8, 0.8, label=None, points=DOMAIN_POINTS)
     label(0.6, 1, "Domain()")
     c.line([(1.0, y), (1.25, y)], kind="relation")
     c.data_icon(1.25, y - 0.25, 0.55, 0.5)

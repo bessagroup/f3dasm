@@ -138,6 +138,16 @@ L 264.6 123.741641
 z
 " clip-path="url(#p99df7d3e91)" style="fill: #424242; stroke-dasharray: 4.8,3; stroke-dashoffset: 0; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
+   <g id="patch_16">
+    <path d="M 262.8 119.16 
+L 262.8 120.141641 
+" clip-path="url(#p99df7d3e91)" style="fill: none; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
+    <path d="M 261 123.741641 
+L 262.8 120.141641 
+L 264.6 123.741641 
+z
+" clip-path="url(#p99df7d3e91)" style="fill: #424242; stroke: #424242; stroke-width: 1.2; stroke-linejoin: miter"/>
+   </g>
    <g id="text_1">
     <!-- "create" -->
     <g style="fill: #212121" transform="translate(57.290938 63.158086) scale(0.085 -0.085)">

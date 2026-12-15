@@ -5,6 +5,7 @@ from __future__ import annotations
 from matplotlib.patches import FancyBboxPatch
 
 from .style import (
+    DOMAIN_POINTS,
     FS,
     FS_SMALL,
     LW_THIN,
@@ -50,7 +51,7 @@ def domain_structure(t: Theme):
     c = Canvas(t, 7.0, 2.95)
     # The Domain: a box with axes in its corner.
     c.rect(0.2, 0.15, 6.6, 2.6, fill=None)
-    c.domain(0.32, 2.2, 0.42, 0.42, label=None)
+    c.domain(0.32, 2.2, 0.42, 0.42, label=None, points=DOMAIN_POINTS)
     c.text(0.85, 2.41, "Domain", size=FS, weight="bold", ha="left")
     _dict(
         c,
@@ -157,7 +158,7 @@ def parameter_types(t: Theme):
 
 @figure("to-disk-storage")
 def to_disk_storage(t: Theme):
-    c = Canvas(t, 7.2, 2.6)
+    c = Canvas(t, 7.2, 2.3)
     # ExperimentData with a reference in one cell.
     w, h = c.table(
         0.25,
@@ -181,30 +182,33 @@ def to_disk_storage(t: Theme):
     )
 
     # The file on disk.
-    fx, fy = 4.6, 1.1
+    fx, fy = 4.6, 0.85 + 0.25 * 1.5 - 0.12
     c.folder(fx, fy - 0.35, 2.3, 1.0, "project_dir/", fill="fill")
     c.file(fx + 0.25, fy, "array_output/1.npy", w=1.8, accent=True)
 
+    # Both lines are level: the file sits at the height of row 1.
     ry = 0.85 + h - 0.25 * 2.5
-    c.line([(0.25 + w, ry + 0.06), (fx + 0.25, fy + 0.18)], kind="control")
+    gx = (0.25 + w + fx + 0.25) / 2
+    c.line([(0.25 + w, ry + 0.06), (fx + 0.25, ry + 0.06)], kind="control")
     c.text(
-        3.25,
-        1.95,
+        gx,
+        ry + 0.12,
         "store_function(object, path)\nwrites the file",
         size=FS_SMALL,
-        mono=False,
+        va="bottom",
     )
     c.line(
-        [(fx + 0.25, fy + 0.06), (0.25 + w, ry - 0.06)],
+        [(fx + 0.25, ry - 0.06), (0.25 + w, ry - 0.06)],
         kind="control",
         accent=True,
     )
     c.text(
-        3.45,
-        0.5,
+        gx,
+        ry - 0.12,
         "load_function(path) reads it\nwhen you ask for the value",
         size=FS_SMALL,
         accent=True,
+        va="top",
     )
     return c.done()
 
@@ -248,7 +252,7 @@ def _print_dict(c: Canvas, x, y, w, title, rows, accent=False):
 def domain_structure_print(t: Theme, width: float):
     c = Canvas(t, width, 2.75)
     c.rect(0.02, 0.02, width - 0.04, 2.71, fill=None)
-    c.domain(0.14, 2.27, 0.36, 0.36, label=None)
+    c.domain(0.14, 2.27, 0.36, 0.36, label=None, points=DOMAIN_POINTS)
     c.text(0.62, 2.45, "Domain", weight="bold", ha="left")
     dw = 3.25
     top = 2.12
@@ -294,18 +298,19 @@ def domain_structure_print(t: Theme, width: float):
 
 @print_layout("to-disk-storage")
 def to_disk_storage_print(t: Theme, width: float):
-    c = Canvas(t, width, 2.4)
-    # ExperimentData with a reference in one cell.
-    tx, ty = 0.02, 0.95
+    c = Canvas(t, width, 1.47)
+    # ExperimentData with a reference in one cell. The x1 column is narrow,
+    # so that the labels of the two lines fit in the gap.
+    tx, ty, rh = 0.02, 0.53, 0.22
     w, h = c.table(
         tx,
         ty,
         n_rows=3,
         in_cols=("x1",),
         out_cols=("array_output",),
-        col_w=0.98,
+        col_w=(0.4, 1.02),
         status=False,
-        row_h=0.22,
+        row_h=rh,
         size=FS_SMALL,
         cells=[["12.5", "…/0.npy"], ["70.1", "…/1.npy"], ["3.3", "…/2.npy"]],
         highlight_rows=[1],
@@ -318,28 +323,31 @@ def to_disk_storage_print(t: Theme, width: float):
         muted=True,
     )
 
-    # The file on disk.
-    fw = 1.75
-    fx, fy = width - 0.02 - fw, 1.15
+    # The file on disk, at the height of row 1.
+    ry = ty + h - rh * 2.5
+    fw, pad, file_h = 1.72, 0.06, 0.24
+    fx, fy = width - 0.02 - fw, ry - file_h / 2
     c.folder(fx, fy - 0.3, fw, 0.85, "project_dir/", fill="fill")
-    c.file(fx + 0.07, fy, "array_output/1.npy", w=fw - 0.14, accent=True)
+    c.file(fx + pad, fy, "array_output/1.npy", w=fw - 2 * pad, accent=True)
 
-    ry = ty + h - 0.22 * 2.5
-    gx = (tx + w + fx) / 2
-    c.line([(tx + w, ry + 0.06), (fx + 0.07, fy + 0.17)], kind="control")
-    c.text(
-        gx, 2.1, "store_function(object, path)\nwrites the file", size=FS_SMALL
-    )
-    c.line(
-        [(fx + 0.07, fy + 0.07), (tx + w, ry - 0.06)],
-        kind="control",
-        accent=True,
-    )
+    # Both lines are level. Each label is next to its line, in the gap.
+    x0, x1 = tx + w, fx + pad
+    gx = (x0 + fx) / 2
+    c.line([(x0, ry + 0.06), (x1, ry + 0.06)], kind="control")
     c.text(
         gx,
-        0.35,
+        ry + 0.12,
+        "store_function(object, path)\nwrites the file",
+        size=FS_SMALL,
+        va="bottom",
+    )
+    c.line([(x1, ry - 0.06), (x0, ry - 0.06)], kind="control", accent=True)
+    c.text(
+        gx,
+        ry - 0.12,
         "load_function(path) reads it\nwhen you ask for the value",
         size=FS_SMALL,
         accent=True,
+        va="top",
     )
     return c.done()

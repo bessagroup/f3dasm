@@ -42,7 +42,7 @@ def _rows(c: Canvas, x, y, statuses, w=1.25, rh=0.2):
 
 @figure("ask-tell-cycle")
 def ask_tell_cycle(t: Theme):
-    c = Canvas(t, 7.2, 2.7)
+    c = Canvas(t, 7.2, 2.3)
     y = 0.9
     # Before: k finished rows.
     _rows(c, 0.2, y, ["finished"] * 3)
@@ -77,12 +77,12 @@ def ask_tell_cycle(t: Theme):
     c.text(6.95, y + 0.3, "+1\nrow", size=FS_SMALL, ha="center")
     # The loop.
     c.line(
-        [(6.6, y + 0.3), (6.6, 2.35), (2.475, 2.35), (2.475, y + 0.58)],
+        [(6.6, y + 0.3), (6.6, 1.95), (2.475, 1.95), (2.475, y + 0.58)],
         accent=True,
     )
     c.text(
         4.55,
-        2.47,
+        2.07,
         ".loop(n): repeat n times",
         mono=True,
         size=FS_SMALL,
@@ -321,7 +321,7 @@ def tpe_vs_lbfgsb(t: Theme):
 
 @print_layout("ask-tell-cycle")
 def ask_tell_cycle_print(t: Theme, width: float):
-    c = Canvas(t, width, 2.45)
+    c = Canvas(t, width, 1.83)
     y = 0.95  # middle of the row
     tw, rh, a = 0.88, 0.19, 0.17  # table width, row height, arrow length
     uw, dw = 0.95, 1.16  # update_step and data_generator widths
@@ -370,12 +370,13 @@ def ask_tell_cycle_print(t: Theme, width: float):
     end = width - 0.3
     c.arrow(x, y, end, y)
     c.text(end + 0.15, y, "+1\nrow", size=FS_SMALL)
-    # The loop.
+    # The loop runs just above the tables, with its label right above it.
     lx = (x + end) / 2
-    c.line([(lx, y), (lx, 2.1), (ux, 2.1), (ux, y + 0.22)], accent=True)
+    ly = y + 2 * rh + 0.15
+    c.line([(lx, y), (lx, ly), (ux, ly), (ux, y + 0.22)], accent=True)
     c.text(
         (lx + ux) / 2,
-        2.25,
+        ly + 0.14,
         ".loop(n): repeat n times",
         mono=True,
         size=FS_SMALL,

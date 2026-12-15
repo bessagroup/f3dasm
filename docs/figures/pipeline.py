@@ -189,7 +189,7 @@ def _timeline(c: Canvas, x0, y0, scale, tasks, label, polls=()):
     )
     for slot, start, end, kind in tasks:
         y = y0 + 0.6 - slot * 0.2
-        accent = kind == "hung"
+        accent = kind == "slow"
         c.rect(
             x0 + start * scale,
             y,
@@ -203,7 +203,7 @@ def _timeline(c: Canvas, x0, y0, scale, tasks, label, polls=()):
             c.text(
                 x0 + start * scale + 0.08,
                 y + 0.075,
-                "hung task",
+                "slow task",
                 size=FS_SMALL - 1.5,
                 ha="left",
             )
@@ -244,10 +244,11 @@ def waves_vs_refill(t: Theme):
     c = Canvas(t, 7.2, 3.5)
     scale = 0.29  # inches per time unit
     x0 = 0.75
-    # Waves: 4 tasks per wave; task 1 of wave 1 hangs until its time limit.
+    # Waves: 4 tasks per wave; task 1 of wave 1 is slow: it runs until its
+    # time limit.
     waves = [
         (0, 0, 3, "w"),
-        (1, 0, 13, "hung"),
+        (1, 0, 13, "slow"),
         (2, 0, 2.5, "w"),
         (3, 0, 3.5, "w"),
         (0, 13, 16, "wave2"),
@@ -259,7 +260,7 @@ def waves_vs_refill(t: Theme):
     c.text(
         x0 + 8.0 * scale,
         2.05 + 0.3,
-        "3 slots idle until the hung task ends",
+        "3 slots idle until the slow task ends",
         size=FS_SMALL - 1,
         muted=True,
     )
@@ -273,10 +274,10 @@ def waves_vs_refill(t: Theme):
     c.text(
         x0 + 1.75 * scale, 2.05 + 0.88, "wave 1", size=FS_SMALL - 1, muted=True
     )
-    # Refill: polls keep 4 tasks live; the hung task holds one slot.
+    # Refill: polls keep 4 tasks live; the slow task holds one slot.
     refill = [
         (0, 0, 3, "w"),
-        (1, 0, 13, "hung"),
+        (1, 0, 13, "slow"),
         (2, 0, 2.5, "w"),
         (3, 0, 3.5, "w"),
         (2, 4, 6.5, "w"),
@@ -385,10 +386,11 @@ def slurm_orchestrator_print(t: Theme, width: float):
 
 
 # The task bars of waves-vs-refill, as (slot, start, end, kind).
-# Waves: 4 tasks per wave; task 1 of wave 1 hangs until its time limit.
+# Waves: 4 tasks per wave; task 1 of wave 1 is slow: it runs until its
+# time limit.
 _WAVES = [
     (0, 0, 3, "w"),
-    (1, 0, 13, "hung"),
+    (1, 0, 13, "slow"),
     (2, 0, 2.5, "w"),
     (3, 0, 3.5, "w"),
     (0, 13, 16, "wave2"),
@@ -396,10 +398,10 @@ _WAVES = [
     (2, 13, 16.5, "wave2"),
     (3, 13, 15, "wave2"),
 ]
-# Refill: polls keep 4 tasks live; the hung task holds one slot.
+# Refill: polls keep 4 tasks live; the slow task holds one slot.
 _REFILL = [
     (0, 0, 3, "w"),
-    (1, 0, 13, "hung"),
+    (1, 0, 13, "slow"),
     (2, 0, 2.5, "w"),
     (3, 0, 3.5, "w"),
     (2, 4, 6.5, "w"),
@@ -415,7 +417,7 @@ def _timeline_print(c, x0, axis, scale, tasks, label, note, polls=()):
     pitch, bh = 0.22, 0.18
     for slot, start, end, kind in tasks:
         y = axis + 0.12 + (3 - slot) * pitch
-        accent = kind == "hung"
+        accent = kind == "slow"
         x, w = x0 + start * scale, (end - start) * scale - 0.03
         c.rect(
             x,
@@ -427,8 +429,8 @@ def _timeline_print(c, x0, axis, scale, tasks, label, note, polls=()):
             lw=LW_THIN,
         )
         if accent:
-            c.text(x + 0.08, y + bh / 2, "hung task", size=FS_SMALL, ha="left")
-        if slot == 0 and start in (0, 13) and kind != "hung":
+            c.text(x + 0.08, y + bh / 2, "slow task", size=FS_SMALL, ha="left")
+        if slot == 0 and start in (0, 13) and kind != "slow":
             if label.endswith('"waves"'):
                 name = "wave 1" if start == 0 else "wave 2"
                 c.text(x + w / 2, y + bh / 2, name, size=FS_SMALL)
@@ -463,7 +465,7 @@ def waves_vs_refill_print(t: Theme, width: float):
         scale,
         _WAVES,
         'submission="waves"',
-        "Three slots stay idle until the hung task ends.",
+        "Three slots stay idle until the slow task ends.",
     )
     _timeline_print(
         c,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .style import FS_SMALL, Canvas, Theme, figure
+from .style import DOMAIN_POINTS, FS_SMALL, Canvas, Theme, figure
 
 
 @figure("yaml-to-objects")
@@ -43,7 +43,7 @@ def yaml_to_objects(t: Theme):
         size=FS_SMALL - 1,
         ha="left",
     )
-    c.domain(4.1, 1.45, 0.75, 0.75, label=None)
+    c.domain(4.1, 1.45, 0.75, 0.75, label=None, points=DOMAIN_POINTS)
     c.text(
         5.0,
         1.82,
