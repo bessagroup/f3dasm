@@ -1079,8 +1079,8 @@ class Canvas:
         ``col_w`` is the width of each input and output column, or a list
         with one width per column.
         A ``cells`` row lists the text of each column, status included.
-        The text of a row shares one baseline (``va="center_baseline"``), so
-        that a name with a descender, such as ``y``, sits as high as ``x0``.
+        The text of a row shares one baseline (see :meth:`_cell`), so that a
+        name with a descender, such as ``y``, sits as high as ``x0``.
         """
         cols = list(in_cols) + list(out_cols)
         if isinstance(col_w, (int, float)):
@@ -1132,28 +1132,13 @@ class Canvas:
         cx = x + idx_w
         hy = y + total_h - row_h / 2
         for name, w in zip(cols, widths, strict=True):
-            self.text(
-                cx + w / 2,
-                hy,
-                name,
-                size=size,
-                mono=True,
-                va="center_baseline",
-            )
+            self._cell(cx + w / 2, hy, name, size)
             cx += w
         # Rows.
         for r in range(n_rows):
             ry = y + total_h - row_h * (r + 1.5)
             if index:
-                self.text(
-                    x + idx_w / 2,
-                    ry,
-                    str(r),
-                    size=size,
-                    muted=True,
-                    mono=True,
-                    va="center_baseline",
-                )
+                self._cell(x + idx_w / 2, ry, str(r), size, muted=True)
             if r < n_rows - 1:
                 self.line(
                     [
@@ -1167,18 +1152,30 @@ class Canvas:
             if cells is not None and r < len(cells):
                 cx = x + idx_w
                 for value, w in zip(cells[r], widths, strict=False):
-                    self.text(
-                        cx + w / 2,
-                        ry,
-                        value,
-                        size=size,
-                        mono=True,
-                        va="center_baseline",
-                    )
+                    self._cell(cx + w / 2, ry, value, size)
                     cx += w
         if label:
             self.text(x + total_w / 2, y - 0.16, label, size=FS_SMALL)
         return total_w, total_h
+
+    def _cell(
+        self, x: float, cy: float, s: str, size: float, muted: bool = False
+    ) -> None:
+        """Write the code text ``s`` of a table cell centered on ``cy``.
+
+        The height of the digits is centered on ``cy``, so that the text sits
+        in the middle of its row. A descender hangs below.
+        """
+        cap = 0.73 * text_size(size) / 72  # digit height of the mono font
+        self.text(
+            x,
+            cy - cap / 2,
+            s,
+            size=size,
+            mono=True,
+            muted=muted,
+            va="baseline",
+        )
 
     def data_icon(
         self,

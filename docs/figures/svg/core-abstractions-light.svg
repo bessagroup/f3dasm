@@ -266,7 +266,7 @@ z
    </g>
    <g id="text_1">
     <!-- x0 -->
-    <g style="fill: #212121" transform="translate(157.065781 37.028945) scale(0.07 -0.07)">
+    <g style="fill: #212121" transform="translate(157.065781 36.035) scale(0.07 -0.07)">
      <defs>
       <path id="DejaVuSansMono-5b" d="M 3494 3500 
 L 2241 1825 
@@ -321,7 +321,7 @@ z
    </g>
    <g id="text_2">
     <!-- x1 -->
-    <g style="fill: #212121" transform="translate(178.665781 37.030859) scale(0.07 -0.07)">
+    <g style="fill: #212121" transform="translate(178.665781 36.035) scale(0.07 -0.07)">
      <defs>
       <path id="DejaVuSansMono-14" d="M 844 531 
 L 1825 531 
@@ -344,7 +344,7 @@ z
    </g>
    <g id="text_3">
     <!-- y -->
-    <g style="fill: #212121" transform="translate(202.372891 36.348086) scale(0.07 -0.07)">
+    <g style="fill: #212121" transform="translate(202.372891 36.035) scale(0.07 -0.07)">
      <defs>
       <path id="DejaVuSansMono-5c" d="M 2681 1125 
 Q 2538 759 2316 163 
@@ -370,7 +370,7 @@ z
    </g>
    <g id="text_4">
     <!-- job_status -->
-    <g style="fill: #212121" transform="translate(223.008906 36.672109) scale(0.07 -0.07)">
+    <g style="fill: #212121" transform="translate(223.008906 36.035) scale(0.07 -0.07)">
      <defs>
       <path id="DejaVuSansMono-4d" d="M 1875 -63 
 L 1875 3053 
@@ -569,19 +569,19 @@ z
    </g>
    <g id="text_5">
     <!-- 0 -->
-    <g style="fill: #8a8a8a" transform="translate(139.732891 52.148945) scale(0.07 -0.07)">
+    <g style="fill: #8a8a8a" transform="translate(139.732891 51.155) scale(0.07 -0.07)">
      <use xlink:href="#DejaVuSansMono-13"/>
     </g>
    </g>
    <g id="text_6">
     <!-- 1 -->
-    <g style="fill: #8a8a8a" transform="translate(139.732891 67.270859) scale(0.07 -0.07)">
+    <g style="fill: #8a8a8a" transform="translate(139.732891 66.275) scale(0.07 -0.07)">
      <use xlink:href="#DejaVuSansMono-14"/>
     </g>
    </g>
    <g id="text_7">
     <!-- 2 -->
-    <g style="fill: #8a8a8a" transform="translate(139.732891 82.413828) scale(0.07 -0.07)">
+    <g style="fill: #8a8a8a" transform="translate(139.732891 81.395) scale(0.07 -0.07)">
      <defs>
       <path id="DejaVuSansMono-15" d="M 1166 531 
 L 3309 531 

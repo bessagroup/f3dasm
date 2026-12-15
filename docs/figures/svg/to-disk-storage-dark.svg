@@ -144,7 +144,7 @@ z
    </g>
    <g id="text_1">
     <!-- x1 -->
-    <g style="fill: #e3e3e3" transform="translate(64.66375 45.458125) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(64.66375 44.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-5b" d="M 3494 3500 
 L 2241 1825 
@@ -182,7 +182,7 @@ z
    </g>
    <g id="text_2">
     <!-- array_output -->
-    <g style="fill: #e3e3e3" transform="translate(108.9825 44.932812) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(108.9825 44.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-44" d="M 2194 1759 
 L 2003 1759 
@@ -366,7 +366,7 @@ z
    </g>
    <g id="text_3">
     <!-- 0 -->
-    <g style="fill: #8f8f8f" transform="translate(24.231875 63.455937) scale(0.08 -0.08)">
+    <g style="fill: #8f8f8f" transform="translate(24.231875 62.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-13" d="M 1509 2344 
 Q 1509 2516 1629 2641 
@@ -405,7 +405,7 @@ z
    </g>
    <g id="text_4">
     <!-- 12.5 -->
-    <g style="fill: #e3e3e3" transform="translate(59.8475 63.455937) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(59.8475 62.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-15" d="M 1166 531 
 L 3309 531 
@@ -472,7 +472,7 @@ z
    </g>
    <g id="text_5">
     <!-- …/0.npy -->
-    <g style="fill: #e3e3e3" transform="translate(121.023125 63.068437) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(121.023125 62.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-729" d="M 250 953 
 L 1038 953 
@@ -531,13 +531,13 @@ z
    </g>
    <g id="text_6">
     <!-- 1 -->
-    <g style="fill: #8f8f8f" transform="translate(24.231875 81.458125) scale(0.08 -0.08)">
+    <g style="fill: #8f8f8f" transform="translate(24.231875 80.32) scale(0.08 -0.08)">
      <use xlink:href="#DejaVuSansMono-14"/>
     </g>
    </g>
    <g id="text_7">
     <!-- 70.1 -->
-    <g style="fill: #e3e3e3" transform="translate(59.8475 81.455937) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(59.8475 80.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-1a" d="M 434 4666 
 L 3372 4666 
@@ -558,7 +558,7 @@ z
    </g>
    <g id="text_8">
     <!-- …/1.npy -->
-    <g style="fill: #e3e3e3" transform="translate(121.023125 81.042187) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(121.023125 80.32) scale(0.08 -0.08)">
      <use xlink:href="#DejaVuSansMono-729"/>
      <use xlink:href="#DejaVuSansMono-12" transform="translate(60.203125 0)"/>
      <use xlink:href="#DejaVuSansMono-14" transform="translate(120.40625 0)"/>
@@ -570,13 +570,13 @@ z
    </g>
    <g id="text_9">
     <!-- 2 -->
-    <g style="fill: #8f8f8f" transform="translate(24.231875 99.484375) scale(0.08 -0.08)">
+    <g style="fill: #8f8f8f" transform="translate(24.231875 98.32) scale(0.08 -0.08)">
      <use xlink:href="#DejaVuSansMono-15"/>
     </g>
    </g>
    <g id="text_10">
     <!-- 3.3 -->
-    <g style="fill: #e3e3e3" transform="translate(62.255625 99.455937) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(62.255625 98.32) scale(0.08 -0.08)">
      <defs>
       <path id="DejaVuSansMono-16" d="M 2425 2497 
 Q 2884 2375 3128 2064 
@@ -618,7 +618,7 @@ z
    </g>
    <g id="text_11">
     <!-- …/2.npy -->
-    <g style="fill: #e3e3e3" transform="translate(121.023125 99.068437) scale(0.08 -0.08)">
+    <g style="fill: #e3e3e3" transform="translate(121.023125 98.32) scale(0.08 -0.08)">
      <use xlink:href="#DejaVuSansMono-729"/>
      <use xlink:href="#DejaVuSansMono-12" transform="translate(60.203125 0)"/>
      <use xlink:href="#DejaVuSansMono-15" transform="translate(120.40625 0)"/>
