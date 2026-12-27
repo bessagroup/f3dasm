@@ -431,9 +431,9 @@ def datagenerator(
         The function's return values will be stored in the `ExperimentSample`
         object under these names.
     domain : Domain, optional
-        The domain describing the input and output space. If provided, it can
-        be used for saving the data to disk or other domain-specific
-        operations.
+        The domain describing the input and output space, used for example
+        to save outputs to disk. By default, the domain of the
+        `ExperimentData` passed to `call` is used.
 
     Returns
     -------
@@ -461,9 +461,6 @@ def datagenerator(
             "provide the names of the return arguments with the `output_names`"
             "attribute."
         )
-
-    if domain is None:
-        domain = Domain()
 
     # If the output names is a single string, convert it to a list
     if isinstance(output_names, str):
@@ -537,6 +534,8 @@ def datagenerator(
                 # kwargs in scope -- as a safety net for the common
                 # `dg.call(data=ed, ...)` pattern (issue #268).
                 self._validate_signature(data, supplied_kwargs=kwargs.keys())
+                if domain is None:
+                    self.domain = data.domain
                 return super().call(data=data, **kwargs)
 
             def execute(
@@ -584,9 +583,10 @@ def datagenerator(
                     _output = (_output,)
 
                 # Store outputs in the experiment sample
+                _domain = Domain() if self.domain is None else self.domain
                 for name, value in zip(output_names, _output, strict=False):
-                    if name in domain.output_names:
-                        parameter = domain.output_space[name]
+                    if name in _domain.output_names:
+                        parameter = _domain.output_space[name]
                         experiment_sample.store(
                             name=name,
                             object=value,
@@ -601,6 +601,7 @@ def datagenerator(
                 return experiment_sample
 
         data_generator = FunctionDataGenerator()
+        data_generator.domain = domain
         data_generator.output_names = output_names
         data_generator.f = f
         return data_generator
